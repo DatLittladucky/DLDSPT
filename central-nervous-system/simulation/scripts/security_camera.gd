@@ -1,0 +1,188 @@
+@tool
+extends "res://scripts/device.gd"
+## A pan, tilt and zoom security camera. It renders a picture only when somebody asks for one.
+## The node sits on the wall or ceiling, and its -Z is where the camera looks at pan 0.
+
+const Shapes := preload("res://scripts/shapes.gd")
+const Layers := preload("res://scripts/layers.gd")
+const NIGHT_FILTER := preload("res://shaders/night_vision.gdshader")
+const INFRARED := preload("res://shaders/infrared_sky.gdshader")
+const PICTURE := Vector2i(1024, 576)
+const WIDE_ANGLE := 66.0
+const PAN_LIMIT := 170.0
+const TILT_LOW := -85.0
+const TILT_HIGH := 30.0
+const MAX_ZOOM := 6.0
+const DEGREES_PER_SECOND := 120.0
+## Mean brightness (0 to 1) below which "auto" switches to infrared.
+const TOO_DARK := 0.14
+
+@export var id := ""
+## Degrees to the right of straight ahead.
+@export_range(-170, 170) var pan := 0.0
+## Degrees above level.
+@export_range(-85, 30) var tilt := -25.0
+@export_range(1, 6) var zoom := 1.0
+@export_enum("auto", "on", "off") var night_vision := "auto"
+
+## Printed on the picture. The house sets it from its own clock.
+var clock := func() -> String: return Time.get_datetime_string_from_system(false, true)
+
+var _aim := Vector3(0, 0, 1)  # where the motors are now: pan, tilt, zoom
+var _neck: Node3D
+var _head: Node3D
+var _recording: StandardMaterial3D
+var _screen: SubViewport
+var _eye: Camera3D
+var _night: Environment
+var _filter: ColorRect
+var _caption: Label
+var _busy := false
+
+
+func _ready() -> void:
+	_aim = Vector3(pan, tilt, zoom)
+	_build_body()
+	if not Engine.is_editor_hint():
+		_build_eye()
+	_point()
+
+
+func _build_body() -> void:
+	Shapes.tube(self, 0.06, 0.05, Vector3(0, 0.1, 0), Color("dcdcdc"))
+	_neck = Node3D.new()
+	add_child(_neck)
+	Shapes.tube(_neck, 0.02, 0.1, Vector3(0, 0.05, 0), Color("dcdcdc"))
+	_head = Node3D.new()
+	_neck.add_child(_head)
+	Shapes.box(_head, Vector3(0.09, 0.09, 0.17), Vector3(0, 0, 0), Color("f2f2f2"))
+	Shapes.tube(_head, 0.036, 0.03, Vector3(0, 0, -0.095), Color("0d0e12")).rotation.x = PI / 2
+	_recording = Shapes.paint(Color("2f6fff"), 1.5)
+	Shapes.ball(_head, 0.008, Vector3(0.032, 0.034, -0.088), _recording)
+
+
+func _build_eye() -> void:
+	_screen = SubViewport.new()
+	_screen.size = PICTURE
+	_screen.msaa_3d = Viewport.MSAA_4X
+	_screen.positional_shadow_atlas_size = 0
+	_screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_screen)
+	_eye = Camera3D.new()
+	_eye.near = 0.03
+	_eye.far = 80.0
+	_screen.add_child(_eye)
+	_eye.current = true
+
+	var light := ShaderMaterial.new()
+	light.shader = INFRARED
+	_night = Environment.new()
+	_night.background_mode = Environment.BG_SKY
+	_night.sky = Sky.new()
+	_night.sky.sky_material = light
+	_night.sky.radiance_size = Sky.RADIANCE_SIZE_64
+	_night.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_night.ambient_light_energy = 0.9
+	_night.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	_night.fog_enabled = true
+	_night.fog_light_color = Color.BLACK
+	_night.fog_density = 0.07
+	_night.fog_sky_affect = 0.0
+
+	var paper := CanvasLayer.new()
+	_screen.add_child(paper)
+	_filter = ColorRect.new()
+	_filter.size = PICTURE
+	_filter.material = ShaderMaterial.new()
+	_filter.material.shader = NIGHT_FILTER
+	paper.add_child(_filter)
+	_caption = Label.new()
+	_caption.position = Vector2(14, 8)
+	_caption.add_theme_font_size_override("font_size", 20)
+	_caption.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_caption.add_theme_constant_override("outline_size", 6)
+	paper.add_child(_caption)
+
+
+func status() -> Dictionary:
+	return {"camera": id, "room": room, "online": mains, "pan": roundf(pan), "tilt": roundf(tilt),
+		"zoom": snappedf(zoom, 0.1), "night_vision": night_vision}
+
+
+## Turn towards whatever isn't null, and wait for the motors.
+func aim(new_pan: Variant, new_tilt: Variant, new_zoom: Variant) -> String:
+	if not mains:
+		return "The %s camera is offline." % id
+	if new_pan != null:
+		pan = clampf(new_pan, -PAN_LIMIT, PAN_LIMIT)
+	if new_tilt != null:
+		tilt = clampf(new_tilt, TILT_LOW, TILT_HIGH)
+	if new_zoom != null:
+		zoom = clampf(new_zoom, 1.0, MAX_ZOOM)
+	while not _aim.is_equal_approx(Vector3(pan, tilt, zoom)):
+		await get_tree().process_frame
+	return ""
+
+
+func _process(delta: float) -> void:
+	var turn := DEGREES_PER_SECOND * delta
+	_aim.x = move_toward(_aim.x, pan, turn)
+	_aim.y = move_toward(_aim.y, tilt, turn)
+	_aim.z = move_toward(_aim.z, zoom, delta * 6.0)
+	_point()
+
+
+func _point() -> void:
+	_neck.rotation_degrees.y = -_aim.x
+	_head.rotation_degrees.x = _aim.y
+
+
+## Take a picture. Returns {image, night_vision}, or {error}. `mode` overrides the night vision setting.
+func snapshot(mode: String) -> Dictionary:
+	while _busy:
+		await get_tree().process_frame
+	if not mains:
+		return {"error": "The %s camera is offline." % id}
+	_busy = true
+	_recording.albedo_color = Color.RED
+	_recording.emission = Color.RED
+	var night := mode == "on"
+	var image: Image = await _expose(night)
+	if mode == "auto" and _mean_light(image) < TOO_DARK:
+		night = true
+		image = await _expose(night)
+	_recording.albedo_color = Color("2f6fff")
+	_recording.emission = Color("2f6fff")
+	_busy = false
+	return {"image": image, "night_vision": night}
+
+
+func _expose(night: bool) -> Image:
+	_eye.global_transform = _head.global_transform.translated_local(Vector3(0, 0, -0.12))
+	_eye.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(WIDE_ANGLE) / 2.0) / _aim.z))
+	_eye.environment = _night if night else null
+	_filter.visible = night
+	if night:
+		_night.sky.sky_material.set_shader_parameter("toward_camera", _eye.global_basis.z + Vector3(0, 0.35, 0))
+		_filter.material.set_shader_parameter("grain_seed", randf() * 100.0)
+	_caption.text = "%s   %s%s" % [id.to_upper().replace("_", " "), clock.call(), "   IR" if night else ""]
+	# Sharp shadow maps are big, so each camera only holds them while it needs them.
+	_screen.positional_shadow_atlas_size = 4096
+	_screen.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if DisplayServer.window_can_draw():
+		await RenderingServer.frame_post_draw
+	else:
+		RenderingServer.force_draw(false)  # minimised: nothing gets drawn unless we insist
+	_screen.positional_shadow_atlas_size = 0
+	return _screen.get_texture().get_image()
+
+
+func _mean_light(image: Image) -> float:
+	var small: Image = image.duplicate()
+	small.convert(Image.FORMAT_L8)
+	small.resize(32, 18, Image.INTERPOLATE_TRILINEAR)
+	var sum := 0
+	for value in small.get_data():
+		sum += value
+	return sum / (32.0 * 18.0 * 255.0)
