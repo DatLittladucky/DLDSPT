@@ -10,6 +10,7 @@ import Smart_Home as house  # noqa: E402  (finds Godot, and knows where the hous
 
 RUNS = Path.home() / ".dldspt" / "lab"
 SCENARIOS = {
+    "free_play": "Free play: the full controls, you make the trouble",
     "break_in": "Break-in: someone tries the doors",
     "kitchen_fire": "Kitchen fire",
     "parcel_thief": "Parcel thief",

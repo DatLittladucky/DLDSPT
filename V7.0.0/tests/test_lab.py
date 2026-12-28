@@ -35,5 +35,11 @@ class CardTest(unittest.TestCase):
         self.assertEqual(command[-3:], ["--", "lab=break_in", "report=r.json"])
 
 
+
+class MenuTest(unittest.TestCase):
+    def test_free_play_comes_first(self):
+        self.assertEqual(next(iter(lab.SCENARIOS)), "free_play")
+
+
 if __name__ == "__main__":
     unittest.main()

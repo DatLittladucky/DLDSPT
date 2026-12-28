@@ -3,7 +3,7 @@ extends Node
 ## and a record of everything it did about it. Added by the house when started with lab=<scenario>.
 
 ## What goes wrong in each scenario. Nothing does in a quiet day.
-const SCENARIOS := {"quiet_day": "", "break_in": "burglar", "kitchen_fire": "smoke", "parcel_thief": "parcel_thief"}
+const SCENARIOS := {"free_play": "", "quiet_day": "", "break_in": "burglar", "kitchen_fire": "smoke", "parcel_thief": "parcel_thief"}
 
 var scenario := "quiet_day"
 ## Where the record goes.
@@ -22,7 +22,11 @@ var _now := 0.0
 
 func _ready() -> void:
 	_home = get_parent()
-	_home.untouched = false  # keeps whatever the last visit left behind from coming back
+	var free := scenario == "free_play"
+	if free:
+		wait = 0.0  # you cause the trouble yourself, so the record counts from the start
+	else:
+		_home.untouched = false  # keeps whatever the last visit left behind from coming back
 	_home.command_started.connect(func(id: String, action: String, args: Dictionary) -> void:
 		_asked[id] = [action, args]
 		if started_at < 0.0 and _waiting < 0.0:
@@ -34,7 +38,7 @@ func _ready() -> void:
 		if alert:
 			_write("happened", event, data, true))
 	var spectator := _home.get_node_or_null("Spectator")
-	if spectator != null and spectator.panel != null:
+	if not free and spectator != null and spectator.panel != null:
 		spectator.panel.visible = false  # Tab brings it back
 
 
