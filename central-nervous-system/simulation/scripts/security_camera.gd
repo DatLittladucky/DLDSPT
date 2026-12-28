@@ -125,6 +125,18 @@ func aim(new_pan: Variant, new_tilt: Variant, new_zoom: Variant) -> String:
 	return ""
 
 
+func save() -> Dictionary:
+	return {"pan": pan, "tilt": tilt, "zoom": zoom, "night_vision": night_vision}
+
+
+func put_back(saved: Dictionary) -> void:
+	pan = saved.pan
+	tilt = saved.tilt
+	zoom = saved.zoom
+	night_vision = saved.night_vision
+	_aim = Vector3(pan, tilt, zoom)
+
+
 func _process(delta: float) -> void:
 	var turn := DEGREES_PER_SECOND * delta
 	_aim.x = move_toward(_aim.x, pan, turn)

@@ -91,10 +91,28 @@ func change(power: Variant, level: Variant, warmth: Variant, who: String) -> Str
 		kelvin = clampi(roundi(warmth), WARMEST, COOLEST)
 	if power != null:
 		on = power
-	reported.emit("light_changed", {"room": room, "light": id, "power": on, "brightness": brightness, "by": who})
-	while not is_equal_approx(_level, _goal()):
+	_show_level()
+	reported.emit("light_changed", {"room": room, "light": id, "power": on, "brightness": brightness, "by": who}, false)
+	while _level != _goal():
 		await get_tree().process_frame
 	return ""
+
+
+## Whether it is giving any light at the moment.
+func is_lit() -> bool:
+	return _level > 0.0
+
+
+func save() -> Dictionary:
+	return {"on": on, "brightness": brightness, "kelvin": kelvin}
+
+
+func put_back(saved: Dictionary) -> void:
+	on = saved.on
+	brightness = int(saved.brightness)
+	kelvin = int(saved.kelvin)
+	_level = _goal()
+	_show_level()
 
 
 func touch(who: String) -> void:
@@ -106,9 +124,9 @@ func _goal() -> float:
 
 
 func _process(delta: float) -> void:
-	if not is_equal_approx(_level, _goal()):
+	if _level != _goal():
 		_level = move_toward(_level, _goal(), delta * 4.0)
-	_show_level()
+		_show_level()
 
 
 func _show_level() -> void:

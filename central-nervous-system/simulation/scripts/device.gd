@@ -1,8 +1,9 @@
 @tool
 extends Node3D
 ## Something the home hub knows about. It says what happens to it by emitting `reported`.
+## An alert is something somebody should do something about.
 
-signal reported(event: String, data: Dictionary)
+signal reported(event: String, data: Dictionary, alert: bool)
 
 @export var room := ""
 
@@ -28,4 +29,14 @@ func touch(_who: String) -> void:
 
 
 func mains_changed() -> void:
+	pass
+
+
+## What should still be true the next time the house opens.
+func save() -> Dictionary:
+	return {}
+
+
+## Go straight back to what save() returned, without telling anyone.
+func put_back(_saved: Dictionary) -> void:
 	pass

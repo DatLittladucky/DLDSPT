@@ -9,9 +9,6 @@ const TALL := 2.05
 const DEGREES_PER_SECOND := 100.0
 const PATIENCE := 2.0
 
-## Somebody has to plan a new way through the house.
-signal way_changed
-
 @export var id := ""
 @export var width := 0.9
 ## How far it opens. Negative swings towards the node's own +Z, positive towards -Z.
@@ -87,7 +84,7 @@ func set_open(want: bool, who: String) -> String:
 		_goal = goal
 		_problem = ""
 		_held_up = 0.0
-		reported.emit("door_opened" if want else "door_closed", {"door": id, "by": who})
+		reported.emit("door_opened" if want else "door_closed", {"door": id, "by": who}, false)
 	while angle != _goal:
 		await get_tree().physics_frame
 	return _problem
@@ -101,12 +98,29 @@ func set_locked(want: bool, who: String) -> String:
 		return ""
 	await get_tree().create_timer(0.5).timeout
 	if want and (is_open() or _goal > 0.0):
-		reported.emit("lock_jammed", {"door": id})
+		reported.emit("lock_jammed", {"door": id}, true)
 		return "The %s door isn't closed, so its bolt can't go in." % id
 	locked = want
 	_show_lock()
-	reported.emit("door_locked" if want else "door_unlocked", {"door": id, "by": who})
+	reported.emit("door_locked" if want else "door_unlocked", {"door": id, "by": who}, false)
 	return ""
+
+
+func close_at_once() -> void:
+	put_back({"open": false, "locked": locked})
+
+
+func save() -> Dictionary:
+	return {"open": _goal > 0.0, "locked": locked}
+
+
+func put_back(saved: Dictionary) -> void:
+	locked = saved.locked
+	_goal = absf(swing) if saved.open else 0.0
+	angle = _goal
+	_leaf.rotation_degrees.y = angle * signf(swing)
+	if has_lock:
+		_show_lock()
 
 
 func touch(who: String) -> void:
@@ -128,21 +142,16 @@ func _physics_process(delta: float) -> void:
 			_give_up()
 		return
 	_held_up = 0.0
-	var was_clear := is_clear()
 	angle = next
 	_leaf.rotation_degrees.y = angle * signf(swing)
-	if angle == _goal or was_clear != is_clear():
-		way_changed.emit()
 
 
 func _give_up() -> void:
 	_problem = "Something is in the way of the %s door." % id
-	reported.emit("door_blocked", {"door": id})
+	reported.emit("door_blocked", {"door": id}, true)
 	_held_up = 0.0
 	# A closing door backs off. An opening one stays as far as it got.
 	_goal = angle if _goal > 0.0 else absf(swing)
-	if angle == _goal:
-		way_changed.emit()
 
 
 func _something_at(degrees: float) -> bool:

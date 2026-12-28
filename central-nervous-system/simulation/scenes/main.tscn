@@ -1,0 +1,901 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/home.gd" id="home"]
+[ext_resource type="Script" path="res://scripts/link.gd" id="link"]
+[ext_resource type="Script" path="res://scripts/outdoors.gd" id="outdoors"]
+[ext_resource type="Script" path="res://scripts/climate.gd" id="climate"]
+[ext_resource type="Script" path="res://scripts/navigation.gd" id="navigation"]
+[ext_resource type="Script" path="res://scripts/room.gd" id="room"]
+[ext_resource type="Script" path="res://scripts/wall.gd" id="wall"]
+[ext_resource type="Script" path="res://scripts/door.gd" id="door"]
+[ext_resource type="Script" path="res://scripts/furniture.gd" id="furniture"]
+[ext_resource type="Script" path="res://scripts/light.gd" id="light"]
+[ext_resource type="Script" path="res://scripts/security_camera.gd" id="security_camera"]
+[ext_resource type="Script" path="res://scripts/thermostat.gd" id="thermostat"]
+[ext_resource type="Script" path="res://scripts/pet_feeder.gd" id="pet_feeder"]
+[ext_resource type="Script" path="res://scripts/roomba.gd" id="roomba"]
+[ext_resource type="Script" path="res://scripts/vent.gd" id="vent"]
+
+[node name="Home" type="Node3D"]
+script = ExtResource("home")
+
+[node name="Link" type="Node" parent="."]
+script = ExtResource("link")
+
+[node name="Outdoors" type="Node3D" parent="."]
+script = ExtResource("outdoors")
+
+[node name="Climate" type="Node" parent="."]
+script = ExtResource("climate")
+
+[node name="Navigation" type="Node" parent="."]
+script = ExtResource("navigation")
+
+[node name="Rooms" type="Node3D" parent="."]
+
+[node name="Bedroom" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+script = ExtResource("room")
+id = "bedroom"
+size = Vector2(5, 4.5)
+flooring = 2
+floor_color = Color(0.5608, 0.5216, 0.4667, 1)
+
+[node name="Bathroom" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)
+script = ExtResource("room")
+id = "bathroom"
+size = Vector2(3, 4.5)
+flooring = 1
+floor_color = Color(0.7059, 0.7686, 0.7765, 1)
+
+[node name="Office" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0)
+script = ExtResource("room")
+id = "office"
+size = Vector2(6, 4.5)
+flooring = 0
+floor_color = Color(0.498, 0.3647, 0.2549, 1)
+
+[node name="Hall" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+script = ExtResource("room")
+id = "hall"
+size = Vector2(14, 1.8)
+flooring = 0
+floor_color = Color(0.6039, 0.451, 0.3059, 1)
+
+[node name="LivingRoom" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6.3)
+script = ExtResource("room")
+id = "living_room"
+size = Vector2(8, 5.5)
+flooring = 0
+floor_color = Color(0.5412, 0.3843, 0.251, 1)
+
+[node name="Kitchen" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 6.3)
+script = ExtResource("room")
+id = "kitchen"
+size = Vector2(6, 5.5)
+flooring = 1
+floor_color = Color(0.7882, 0.7647, 0.698, 1)
+
+[node name="Porch" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, 3.9)
+script = ExtResource("room")
+id = "porch"
+size = Vector2(2.33, 3)
+flooring = 3
+floor_color = Color(0.5569, 0.549, 0.5255, 1)
+outdoors = true
+
+[node name="Backyard" type="Node3D" parent="Rooms"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.07, 0, 6.6)
+script = ExtResource("room")
+id = "backyard"
+size = Vector2(4.4, 4.6)
+flooring = 3
+floor_color = Color(0.5804, 0.5647, 0.5412, 1)
+outdoors = true
+
+[node name="Walls" type="Node3D" parent="."]
+
+[node name="NorthBedroom" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0, 0)
+script = ExtResource("wall")
+length = 5.07
+front = Color(0.702, 0.7647, 0.8235, 1)
+back = Color(0.5725, 0.6471, 0.6706, 1)
+openings = Array[Vector4]([Vector4(1.67, 3.47, 0.9, 2.1)])
+back_outdoors = true
+
+[node name="NorthBathroom" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)
+script = ExtResource("wall")
+length = 3.0
+front = Color(0.7647, 0.8392, 0.8235, 1)
+back = Color(0.5725, 0.6471, 0.6706, 1)
+openings = Array[Vector4]([Vector4(1.05, 1.95, 1.4, 2.1)])
+back_outdoors = true
+
+[node name="NorthOffice" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0)
+script = ExtResource("wall")
+length = 6.07
+front = Color(0.7686, 0.7843, 0.698, 1)
+back = Color(0.5725, 0.6471, 0.6706, 1)
+openings = Array[Vector4]([Vector4(2, 4.4, 0.9, 2.1)])
+back_outdoors = true
+
+[node name="HallBedroom" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+script = ExtResource("wall")
+length = 5.0
+front = Color(0.8667, 0.8235, 0.7294, 1)
+back = Color(0.702, 0.7647, 0.8235, 1)
+openings = Array[Vector4]([Vector4(3.6, 4.5, 0, 2.08)])
+
+[node name="HallBathroom" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 4.5)
+script = ExtResource("wall")
+length = 3.0
+front = Color(0.8667, 0.8235, 0.7294, 1)
+back = Color(0.7647, 0.8392, 0.8235, 1)
+openings = Array[Vector4]([Vector4(1, 1.9, 0, 2.08)])
+
+[node name="HallOffice" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 4.5)
+script = ExtResource("wall")
+length = 6.0
+front = Color(0.8667, 0.8235, 0.7294, 1)
+back = Color(0.7686, 0.7843, 0.698, 1)
+openings = Array[Vector4]([Vector4(1, 1.9, 0, 2.08)])
+
+[node name="HallLiving" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6.3)
+script = ExtResource("wall")
+length = 8.0
+front = Color(0.8275, 0.7412, 0.6157, 1)
+back = Color(0.8667, 0.8235, 0.7294, 1)
+openings = Array[Vector4]([Vector4(3, 5, 0, 2.25)])
+
+[node name="HallKitchen" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 6.3)
+script = ExtResource("wall")
+length = 6.0
+front = Color(0.8863, 0.8275, 0.651, 1)
+back = Color(0.8667, 0.8235, 0.7294, 1)
+openings = Array[Vector4]([Vector4(2, 3.4, 0, 2.25)])
+
+[node name="SouthLiving" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0, 11.8)
+script = ExtResource("wall")
+length = 8.07
+front = Color(0.5725, 0.6471, 0.6706, 1)
+back = Color(0.8275, 0.7412, 0.6157, 1)
+openings = Array[Vector4]([Vector4(1.27, 3.27, 0.8, 2.1), Vector4(4.67, 6.67, 0.8, 2.1)])
+front_outdoors = true
+
+[node name="SouthKitchen" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 11.8)
+script = ExtResource("wall")
+length = 6.07
+front = Color(0.5725, 0.6471, 0.6706, 1)
+back = Color(0.8863, 0.8275, 0.651, 1)
+openings = Array[Vector4]([Vector4(2.2, 3.8, 1.15, 2.1)])
+front_outdoors = true
+
+[node name="WestBedroom" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0, 0)
+script = ExtResource("wall")
+length = 4.5
+front = Color(0.5725, 0.6471, 0.6706, 1)
+back = Color(0.702, 0.7647, 0.8235, 1)
+openings = Array[Vector4]([Vector4(1.4, 2.8, 0.9, 2.1)])
+front_outdoors = true
+
+[node name="WestHall" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0, 4.5)
+script = ExtResource("wall")
+length = 1.8
+front = Color(0.5725, 0.6471, 0.6706, 1)
+back = Color(0.8667, 0.8235, 0.7294, 1)
+openings = Array[Vector4]([Vector4(0.4, 1.4, 0, 2.08)])
+front_outdoors = true
+
+[node name="WestLiving" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0, 6.3)
+script = ExtResource("wall")
+length = 5.5
+front = Color(0.5725, 0.6471, 0.6706, 1)
+back = Color(0.8275, 0.7412, 0.6157, 1)
+openings = Array[Vector4]([Vector4(1.6, 3.6, 0.8, 2.1)])
+front_outdoors = true
+
+[node name="EastOffice" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14, 0, 0)
+script = ExtResource("wall")
+length = 4.5
+front = Color(0.7686, 0.7843, 0.698, 1)
+back = Color(0.5725, 0.6471, 0.6706, 1)
+openings = Array[Vector4]([Vector4(1.4, 2.8, 0.9, 2.1)])
+back_outdoors = true
+
+[node name="EastHall" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14, 0, 4.5)
+script = ExtResource("wall")
+length = 1.8
+front = Color(0.8667, 0.8235, 0.7294, 1)
+back = Color(0.5725, 0.6471, 0.6706, 1)
+back_outdoors = true
+
+[node name="EastKitchen" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14, 0, 6.3)
+script = ExtResource("wall")
+length = 5.5
+front = Color(0.8863, 0.8275, 0.651, 1)
+back = Color(0.5725, 0.6471, 0.6706, 1)
+openings = Array[Vector4]([Vector4(1.7, 2.7, 0, 2.08)])
+back_outdoors = true
+
+[node name="BedroomBathroom" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5, 0, 0)
+script = ExtResource("wall")
+length = 4.5
+front = Color(0.702, 0.7647, 0.8235, 1)
+back = Color(0.7647, 0.8392, 0.8235, 1)
+
+[node name="BathroomOffice" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, 0)
+script = ExtResource("wall")
+length = 4.5
+front = Color(0.7647, 0.8392, 0.8235, 1)
+back = Color(0.7686, 0.7843, 0.698, 1)
+
+[node name="LivingKitchen" type="StaticBody3D" parent="Walls"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, 6.3)
+script = ExtResource("wall")
+length = 5.5
+front = Color(0.8275, 0.7412, 0.6157, 1)
+back = Color(0.8863, 0.8275, 0.651, 1)
+openings = Array[Vector4]([Vector4(0.7, 2.1, 0, 2.25)])
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Front" type="Node3D" parent="Doors"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0, 4.9)
+script = ExtResource("door")
+room = "hall"
+id = "front"
+swing = 95.0
+width = 1.0
+has_lock = true
+locked = true
+color = Color(0.1843, 0.3647, 0.3137, 1)
+
+[node name="Back" type="Node3D" parent="Doors"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 0, 9)
+script = ExtResource("door")
+room = "kitchen"
+id = "back"
+swing = 95.0
+width = 1.0
+has_lock = true
+locked = true
+color = Color(0.549, 0.2, 0.1608, 1)
+
+[node name="Bedroom" type="Node3D" parent="Doors"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.5, 0, 4.5)
+script = ExtResource("door")
+room = "bedroom"
+id = "bedroom"
+swing = -95.0
+starts_open = true
+
+[node name="Bathroom" type="Node3D" parent="Doors"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6.9, 0, 4.5)
+script = ExtResource("door")
+room = "bathroom"
+id = "bathroom"
+swing = -95.0
+
+[node name="Office" type="Node3D" parent="Doors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 4.5)
+script = ExtResource("door")
+room = "office"
+id = "office"
+swing = 95.0
+starts_open = true
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="Bed" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.22, 0, 1.9)
+script = ExtResource("furniture")
+kind = "bed"
+
+[node name="Nightstand" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.3, 0, 0.75)
+script = ExtResource("furniture")
+kind = "nightstand"
+
+[node name="Dresser" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4.67, 0, 1.5)
+script = ExtResource("furniture")
+kind = "dresser"
+
+[node name="Wardrobe" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.3, 0, 4.12)
+script = ExtResource("furniture")
+kind = "wardrobe"
+
+[node name="BedroomRug" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 0, 2.2)
+script = ExtResource("furniture")
+kind = "rug"
+color = Color(0.3098, 0.4157, 0.5412, 1)
+
+[node name="BedroomPicture" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.7, 1.65, 4.41)
+script = ExtResource("furniture")
+kind = "picture"
+color = Color(0.4784, 0.4157, 0.6275, 1)
+
+[node name="BedroomPlant" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0, 3.3)
+script = ExtResource("furniture")
+kind = "plant"
+
+[node name="Bathtub" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.5, 0, 1.1)
+script = ExtResource("furniture")
+kind = "bathtub"
+
+[node name="Toilet" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7.55, 0, 1.1)
+script = ExtResource("furniture")
+kind = "toilet"
+
+[node name="Basin" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7.68, 0, 2.4)
+script = ExtResource("furniture")
+kind = "basin"
+
+[node name="BathroomBin" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.7, 0, 0.35)
+script = ExtResource("furniture")
+kind = "trash_can"
+
+[node name="Desk" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.2, 0, 0.5)
+script = ExtResource("furniture")
+kind = "desk"
+
+[node name="DeskChair" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.2, 0, 1.2)
+script = ExtResource("furniture")
+kind = "office_chair"
+
+[node name="Bookshelf" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8.24, 0, 1.3)
+script = ExtResource("furniture")
+kind = "bookshelf"
+
+[node name="OfficeArmchair" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, -0.7071, 13.2, 0, 3.7)
+script = ExtResource("furniture")
+kind = "armchair"
+
+[node name="OfficeRug" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.3, 0, 2.7)
+script = ExtResource("furniture")
+kind = "rug"
+color = Color(0.3647, 0.4784, 0.3529, 1)
+
+[node name="OfficePlant" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.6, 0, 0.4)
+script = ExtResource("furniture")
+kind = "plant"
+color = Color(0.2392, 0.3529, 0.502, 1)
+
+[node name="OfficePicture" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8.09, 1.6, 2.7)
+script = ExtResource("furniture")
+kind = "picture"
+color = Color(0.7608, 0.4392, 0.2392, 1)
+
+[node name="CatBed" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 0.5)
+script = ExtResource("furniture")
+kind = "pet_bed"
+
+[node name="HallBench" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, 4.8)
+script = ExtResource("furniture")
+kind = "bench"
+
+[node name="HallPicture" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6, 1.6, 4.59)
+script = ExtResource("furniture")
+kind = "picture"
+
+[node name="HallPlant" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.6, 0, 4.95)
+script = ExtResource("furniture")
+kind = "plant"
+
+[node name="Couch" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.2, 0, 10)
+script = ExtResource("furniture")
+kind = "couch"
+
+[node name="CoffeeTable" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.55, 0, 10)
+script = ExtResource("furniture")
+kind = "coffee_table"
+
+[node name="LivingRug" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.5, 0, 10)
+script = ExtResource("furniture")
+kind = "rug"
+
+[node name="Television" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7.7, 0, 10)
+script = ExtResource("furniture")
+kind = "tv"
+
+[node name="LivingArmchair" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, 5.9, 0, 8.1)
+script = ExtResource("furniture")
+kind = "armchair"
+
+[node name="ReadingChair" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.75, 0, 9.2)
+script = ExtResource("furniture")
+kind = "armchair"
+color = Color(0.302, 0.3961, 0.5216, 1)
+
+[node name="LivingBookshelf" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.24, 0, 7.1)
+script = ExtResource("furniture")
+kind = "bookshelf"
+
+[node name="LivingPlant" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0, 11.35)
+script = ExtResource("furniture")
+kind = "plant"
+
+[node name="LivingPicture" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.9, 1.6, 11.71)
+script = ExtResource("furniture")
+kind = "picture"
+color = Color(0.2471, 0.498, 0.5608, 1)
+
+[node name="DogBed" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, 11.3)
+script = ExtResource("furniture")
+kind = "pet_bed"
+
+[node name="CounterWest" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8.75, 0, 11.44)
+script = ExtResource("furniture")
+kind = "counter"
+
+[node name="Stove" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.68, 0, 11.44)
+script = ExtResource("furniture")
+kind = "stove"
+
+[node name="Sink" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.61, 0, 11.44)
+script = ExtResource("furniture")
+kind = "sink_counter"
+
+[node name="CounterEast" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.83, 0, 11.44)
+script = ExtResource("furniture")
+kind = "counter"
+
+[node name="Fridge" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12.84, 0, 11.4)
+script = ExtResource("furniture")
+kind = "fridge"
+
+[node name="CabinetWest" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8.75, 1.85, 11.55)
+script = ExtResource("furniture")
+kind = "wall_cabinet"
+
+[node name="DiningTable" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.7, 0, 8.7)
+script = ExtResource("furniture")
+kind = "dining_table"
+
+[node name="ChairNorthWest" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.3, 0, 8)
+script = ExtResource("furniture")
+kind = "chair"
+
+[node name="ChairNorthEast" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.1, 0, 8)
+script = ExtResource("furniture")
+kind = "chair"
+
+[node name="ChairSouthWest" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.3, 0, 9.4)
+script = ExtResource("furniture")
+kind = "chair"
+
+[node name="ChairSouthEast" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.1, 0, 9.4)
+script = ExtResource("furniture")
+kind = "chair"
+
+[node name="KitchenBin" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.3, 0, 10.7)
+script = ExtResource("furniture")
+kind = "trash_can"
+
+[node name="KitchenPicture" type="StaticBody3D" parent="Furniture"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8.09, 1.6, 9.4)
+script = ExtResource("furniture")
+kind = "picture"
+color = Color(0.7216, 0.3137, 0.2353, 1)
+
+[node name="Yard" type="Node3D" parent="."]
+
+[node name="Car" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.6, 0, 9.8)
+script = ExtResource("furniture")
+kind = "car"
+
+[node name="Mailbox" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -8.4, 0, 4.3)
+script = ExtResource("furniture")
+kind = "mailbox"
+
+[node name="Tree1" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0, 1.2)
+script = ExtResource("furniture")
+kind = "tree"
+
+[node name="Tree2" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0.6428, 0, 0.766, 0, 1, 0, -0.766, 0, 0.6428, 3, 0, -4.5)
+script = ExtResource("furniture")
+kind = "tree"
+
+[node name="Tree3" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(-0.1736, 0, 0.9848, 0, 1, 0, -0.9848, 0, -0.1736, 10.5, 0, -5)
+script = ExtResource("furniture")
+kind = "tree"
+
+[node name="Tree4" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(-0.866, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866, 17.5, 0, 1.5)
+script = ExtResource("furniture")
+kind = "tree"
+
+[node name="Tree5" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(-0.9397, 0, -0.342, 0, 1, 0, 0.342, 0, -0.9397, 19, 0, 14.5)
+script = ExtResource("furniture")
+kind = "tree"
+
+[node name="Tree6" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(-0.342, 0, -0.9397, 0, 1, 0, 0.9397, 0, -0.342, 6, 0, 16)
+script = ExtResource("furniture")
+kind = "tree"
+
+[node name="Tree7" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0.5, 0, -0.866, 0, 1, 0, 0.866, 0, 0.5, -4, 0, 15.5)
+script = ExtResource("furniture")
+kind = "tree"
+
+[node name="Bush1" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.7, 0, 3.2)
+script = ExtResource("furniture")
+kind = "bush"
+
+[node name="Bush2" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.7, 0, 7.6)
+script = ExtResource("furniture")
+kind = "bush"
+
+[node name="Bush3" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14.8, 0, 5.6)
+script = ExtResource("furniture")
+kind = "bush"
+
+[node name="Bush4" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14.8, 0, 12)
+script = ExtResource("furniture")
+kind = "bush"
+
+[node name="FenceEast1" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, -0.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceEast2" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, 1.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceEast3" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, 3.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceEast4" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, 5.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceEast5" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, 7.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceEast6" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, 9.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceEast7" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, 11.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceEast8" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20.5, 0, 13.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceNorth1" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, 0, -1.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceNorth2" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.5, 0, -1.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceNorth3" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.5, 0, -1.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceSouth1" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, 0, 14.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceSouth2" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.5, 0, 14.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="FenceSouth3" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.5, 0, 14.5)
+script = ExtResource("furniture")
+kind = "fence"
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="BedroomCeiling" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 2.6, 2.4)
+script = ExtResource("light")
+room = "bedroom"
+id = "ceiling"
+style = "ceiling"
+
+[node name="Bedside" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.5, 0.75)
+script = ExtResource("light")
+room = "bedroom"
+id = "bedside"
+style = "table_lamp"
+reach = 4.0
+brightness = 60
+kelvin = 2400
+on = true
+
+[node name="BathroomCeiling" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 2.6, 2.3)
+script = ExtResource("light")
+room = "bathroom"
+id = "ceiling"
+style = "ceiling"
+reach = 4.5
+kelvin = 4000
+
+[node name="OfficeCeiling" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 2.6, 2.4)
+script = ExtResource("light")
+room = "office"
+id = "ceiling"
+style = "ceiling"
+kelvin = 3500
+
+[node name="DeskLamp" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.62, 0.74, 0.42)
+script = ExtResource("light")
+room = "office"
+id = "desk"
+style = "table_lamp"
+reach = 4.0
+brightness = 70
+
+[node name="HallWest" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 2.6, 5.4)
+script = ExtResource("light")
+room = "hall"
+id = "west"
+style = "ceiling"
+reach = 5.0
+on = true
+
+[node name="HallEast" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 2.6, 5.4)
+script = ExtResource("light")
+room = "hall"
+id = "east"
+style = "ceiling"
+reach = 5.0
+
+[node name="LivingCeiling" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 2.6, 8.9)
+script = ExtResource("light")
+room = "living_room"
+id = "ceiling"
+style = "ceiling"
+on = true
+
+[node name="LivingLamp" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.55, 0, 8.65)
+script = ExtResource("light")
+room = "living_room"
+id = "lamp"
+style = "floor_lamp"
+reach = 4.5
+brightness = 70
+kelvin = 2400
+
+[node name="KitchenCeiling" type="Node3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.7, 2.6, 8.7)
+script = ExtResource("light")
+room = "kitchen"
+id = "ceiling"
+style = "ceiling"
+kelvin = 3000
+
+[node name="PorchLantern" type="Node3D" parent="Lights"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.07, 1.9, 4.6)
+script = ExtResource("light")
+room = "porch"
+id = "lantern"
+style = "lantern"
+reach = 6.0
+on = true
+
+[node name="BackyardLantern" type="Node3D" parent="Lights"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14.07, 1.9, 7.6)
+script = ExtResource("light")
+room = "backyard"
+id = "lantern"
+style = "lantern"
+reach = 7.0
+
+[node name="Cameras" type="Node3D" parent="."]
+
+[node name="PorchCamera" type="Node3D" parent="Cameras"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.22, 2.4, 5.4)
+script = ExtResource("security_camera")
+room = "porch"
+id = "porch"
+tilt = -22.0
+
+[node name="HallCamera" type="Node3D" parent="Cameras"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13.75, 2.35, 5.75)
+script = ExtResource("security_camera")
+room = "hall"
+id = "hall"
+tilt = -16.0
+
+[node name="LivingCamera" type="Node3D" parent="Cameras"]
+transform = Transform3D(-0.6428, 0, -0.766, 0, 1, 0, 0.766, 0, -0.6428, 0.3, 2.35, 6.62)
+script = ExtResource("security_camera")
+room = "living_room"
+id = "living_room"
+tilt = -25.0
+
+[node name="KitchenCamera" type="Node3D" parent="Cameras"]
+transform = Transform3D(-0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, -0.7071, 13.7, 2.35, 6.62)
+script = ExtResource("security_camera")
+room = "kitchen"
+id = "kitchen"
+tilt = -26.0
+
+[node name="BedroomCamera" type="Node3D" parent="Cameras"]
+transform = Transform3D(-0.766, 0, 0.6428, 0, 1, 0, -0.6428, 0, -0.766, 4.7, 2.35, 0.3)
+script = ExtResource("security_camera")
+room = "bedroom"
+id = "bedroom"
+tilt = -28.0
+
+[node name="OfficeCamera" type="Node3D" parent="Cameras"]
+transform = Transform3D(0.6428, 0, 0.766, 0, 1, 0, -0.766, 0, 0.6428, 13.7, 2.35, 4.2)
+script = ExtResource("security_camera")
+room = "office"
+id = "office"
+tilt = -26.0
+
+[node name="BackyardCamera" type="Node3D" parent="Cameras"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14.22, 2.45, 9.6)
+script = ExtResource("security_camera")
+room = "backyard"
+id = "backyard"
+tilt = -20.0
+
+[node name="Appliances" type="Node3D" parent="."]
+
+[node name="Thermostat" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.5, 4.57)
+script = ExtResource("thermostat")
+room = "hall"
+
+[node name="KitchenFeeder" type="Node3D" parent="Appliances"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13.75, 0, 10.2)
+script = ExtResource("pet_feeder")
+room = "kitchen"
+id = "kitchen"
+color = Color(0.9137, 0.9059, 0.8863, 1)
+
+[node name="LivingFeeder" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0, 6.6)
+script = ExtResource("pet_feeder")
+room = "living_room"
+id = "living_room"
+color = Color(0.2275, 0.2392, 0.2706, 1)
+
+[node name="Dusty" type="Node3D" parent="Appliances"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13.93, 0, 5.8)
+script = ExtResource("roomba")
+room = "hall"
+id = "dusty"
+color = Color(0.1725, 0.1804, 0.2078, 1)
+
+[node name="Rosie" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0, 6.37)
+script = ExtResource("roomba")
+room = "living_room"
+id = "rosie"
+color = Color(0.5412, 0.1843, 0.1843, 1)
+
+[node name="BedroomVent" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 2.6, 3.2)
+script = ExtResource("vent")
+
+[node name="BathroomVent" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 2.6, 3.4)
+script = ExtResource("vent")
+
+[node name="OfficeVent" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.6, 2.6, 1.4)
+script = ExtResource("vent")
+
+[node name="HallVent" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 2.6, 5.4)
+script = ExtResource("vent")
+
+[node name="LivingVent" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 2.6, 8)
+script = ExtResource("vent")
+
+[node name="KitchenVent" type="Node3D" parent="Appliances"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.6, 2.6, 10)
+script = ExtResource("vent")
+
+[node name="Overview" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.6157, 0.788, 0, -0.788, 0.6157, 6.5, 13.5, 19)
+cull_mask = 1

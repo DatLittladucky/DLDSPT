@@ -6,38 +6,74 @@ signal happened(event: String, data: Dictionary, alert: bool)
 signal command_started(id: String, action: String, args: Dictionary)
 signal command_finished(id: String, error: String, picture: Image, milliseconds: int)
 
-const JPEG_QUALITY := 0.85
+const Dirt := preload("res://scripts/dirt.gd")
+const JPEG_QUALITY := 0.8
+const PATIENCE := 50.0
+const SAVE_EVERY := 5.0
 
 ## True until somebody changes something, so a saved house can still be put back.
 var untouched := true
+var mains := true
 
+var _saved_as := ""
 var _commands := {
 	"get_home_status": _get_home_status,
 	"set_light": _set_light,
 	"set_door": _set_door,
+	"set_lock": _set_lock,
+	"set_thermostat": _set_thermostat,
+	"feed_pets": _feed_pets,
+	"roomba_clean": _roomba_clean,
+	"roomba_stop": _roomba_stop,
+	"roomba_dock": _roomba_dock,
+	"roomba_wait": _roomba_wait,
+	"move_camera": _move_camera,
 	"camera_snapshot": _camera_snapshot,
 }
+
+@onready var outdoors: Node3D = get_node_or_null("Outdoors")
+@onready var climate: Node = get_node_or_null("Climate")
+@onready var navigation: Node = get_node_or_null("Navigation")
+@onready var link: Node = get_node_or_null("Link")
 
 
 func _ready() -> void:
 	for device in get_tree().get_nodes_in_group("devices"):
-		device.reported.connect(report)
-		if "clock" in device:
-			device.clock = time_text
+		_adopt(device)
+	if navigation:
+		navigation.home = self
+	if climate:
+		climate.home = self
+		climate.start()
+	var timer := Timer.new()
+	timer.timeout.connect(_save)
+	add_child(timer)
+	timer.start(SAVE_EVERY)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save()
+
+
+func _adopt(device: Node) -> void:
+	device.reported.connect(report)
+	if "home" in device:
+		device.home = self
+	if "clock" in device:
+		device.clock = time_text
 
 
 func time_text() -> String:
-	return Time.get_datetime_string_from_system(false, true)
+	return outdoors.time_text() if outdoors else Time.get_datetime_string_from_system(false, true)
 
 
+## Tell everyone who listens. An alert is something that needs attention.
 func report(event: String, data: Dictionary, alert := false) -> void:
 	happened.emit(event, data, alert)
 
 
-func restore(_state: Dictionary) -> void:
-	pass
-
-
+# ---------- finding things ----------
 ## Devices of one kind, told apart by what only they have.
 func _devices(property: String) -> Array[Node]:
 	return get_tree().get_nodes_in_group("devices").filter(func(d: Node) -> bool: return property in d)
@@ -55,6 +91,109 @@ func cameras() -> Array[Node]:
 	return _devices("night_vision")
 
 
+func feeders() -> Array[Node]:
+	return _devices("hopper")
+
+
+func roombas() -> Array[Node]:
+	return _devices("robot")
+
+
+func rooms() -> Array[Node]:
+	return get_tree().get_nodes_in_group("rooms")
+
+
+func light(room: String, id: String) -> Node:
+	return lights().filter(func(l: Node) -> bool: return l.room == room and l.id == id).pop_front()
+
+
+func door(id: String) -> Node:
+	return _find(doors(), "id", id)
+
+
+func camera(id: String) -> Node:
+	return _find(cameras(), "id", id)
+
+
+func feeder(id: String) -> Node:
+	return _find(feeders(), "id", id)
+
+
+func roomba(id: String) -> Node:
+	return _find(roombas(), "id", id)
+
+
+func thermostat() -> Node:
+	return _devices("running").pop_front()
+
+
+func room(id: String) -> Node:
+	return _find(rooms(), "id", id)
+
+
+func furniture(called: String) -> Node:
+	return get_tree().get_nodes_in_group("furniture").filter(func(f: Node) -> bool: return f.name == called).pop_front()
+
+
+## The id of the room a point is in, or "" if it is in none.
+func room_at(point: Vector3) -> String:
+	for place in rooms():
+		if place.area().has_point(Vector2(point.x, point.z)):
+			return place.id
+	return ""
+
+
+func add_dirt(at: Vector3) -> void:
+	var litter := Dirt.new()
+	add_child(litter)
+	litter.global_position = Vector3(at.x, 0, at.z)
+
+
+# ---------- electricity ----------
+func set_mains(on: bool) -> void:
+	if on == mains:
+		return
+	mains = on
+	for device in get_tree().get_nodes_in_group("devices"):
+		device.mains = on
+	report("power_restored" if on else "power_lost", {}, true)
+
+
+# ---------- remembering ----------
+func save_state() -> Dictionary:
+	var state := {"devices": {}, "furniture": {}}
+	for device in get_tree().get_nodes_in_group("devices"):
+		var kept: Dictionary = device.save()
+		if kept:
+			state.devices[str(get_path_to(device))] = kept
+	for piece: Node3D in get_tree().get_nodes_in_group("furniture"):
+		state.furniture[str(get_path_to(piece))] = [piece.position.x, piece.position.z, piece.rotation.y]
+	return state
+
+
+func restore(state: Dictionary) -> void:
+	for path: String in state.get("devices", {}):
+		var device := get_node_or_null(path)
+		if device:
+			device.put_back(state.devices[path])
+	for path: String in state.get("furniture", {}):
+		var piece: Node3D = get_node_or_null(path)
+		var at: Array = state.furniture[path]
+		if piece:
+			piece.position.x = at[0]
+			piece.position.z = at[1]
+			piece.rotation.y = at[2]
+
+
+func _save() -> void:
+	if untouched or link == null:
+		return
+	var state := save_state()
+	var text := JSON.stringify(state)
+	if text != _saved_as and link.save(state):
+		_saved_as = text
+
+
 # ---------- commands ----------
 ## Carry out one command. Returns {ok, result} or {ok, error}, with {jpeg} added for pictures.
 func execute(message: Dictionary) -> Dictionary:
@@ -69,7 +208,7 @@ func execute(message: Dictionary) -> Dictionary:
 	if _commands.has(action):
 		answer = await _commands[action].call(args)
 	else:
-		answer = _refuse("Unknown command '%s'." % action)
+		answer = _refuse("The hub doesn't know the command '%s'." % action)
 	var picture: Image = answer.get("picture")
 	answer.erase("picture")
 	command_finished.emit(id, answer.get("error", ""), picture, Time.get_ticks_msec() - started)
@@ -84,101 +223,222 @@ func _refuse(why: String) -> Dictionary:
 	return {"ok": false, "error": why}
 
 
-## Check arguments against {name: type}. Returns what is wrong, or "".
-func _check(args: Dictionary, types: Dictionary, required: Array) -> String:
+## Check arguments. Each may be a type, a [lowest, highest] number, or a list of words to choose from.
+## Returns what is wrong, or "".
+func _check(args: Dictionary, allowed: Dictionary, required: Array) -> String:
 	for key: String in required:
 		if args.get(key) == null:
 			return "'%s' is missing." % key
 	for key: String in args:
-		if not types.has(key):
-			return "'%s' isn't something this command takes." % key
-		var kind := typeof(args[key])
-		if kind == TYPE_INT:
-			kind = TYPE_FLOAT
-		if kind != TYPE_NIL and kind != types[key]:
-			return "'%s' has the wrong type." % key
+		if not allowed.has(key):
+			return "'%s' isn't a setting of this command." % key
+		var value: Variant = args[key]
+		var rule: Variant = allowed[key]
+		if value == null:
+			continue
+		var is_number := value is float or value is int
+		if rule is Array and rule[0] is String:
+			if value not in rule:
+				return "'%s' must be one of: %s." % [key, ", ".join(rule)]
+		elif rule is Array:
+			if not is_number or value < rule[0] or value > rule[1]:
+				return "'%s' must be a number from %s to %s." % [key, rule[0], rule[1]]
+		elif rule == TYPE_FLOAT and not is_number:
+			return "'%s' must be a number." % key
+		elif rule == TYPE_BOOL and not value is bool:
+			return "'%s' must be true or false." % key
+		elif rule == TYPE_STRING and not value is String:
+			return "'%s' must be text." % key
 	return ""
 
 
-## The device whose `property` is `wanted`, or null.
+func _tidy(id: Variant) -> String:
+	return str(id).to_lower().strip_edges().replace(" ", "_")
+
+
+## The one whose `property` is `wanted`, or null.
 func _find(among: Array[Node], property: String, wanted: Variant) -> Node:
-	var name_wanted := str(wanted).to_lower().strip_edges().replace(" ", "_")
 	for node in among:
-		if node.get(property) == name_wanted:
+		if node.get(property) == _tidy(wanted):
 			return node
 	return null
 
 
-func _names(among: Array[Node], property: String) -> String:
+func _no_such(what: String, wanted: Variant, among: Array[Node], property: String) -> Dictionary:
 	var names := {}
 	for node in among:
 		names[node.get(property)] = true
-	return ", ".join(names.keys())
+	return _refuse("There is no %s called '%s'. There is: %s." % [what, wanted, ", ".join(names.keys())])
 
 
-func _no_such(what: String, wanted: Variant, among: Array[Node], property: String) -> Dictionary:
-	return _refuse("There is no %s called '%s'. There is: %s." % [what, wanted, _names(among, property)])
+func _statuses(among: Array[Node]) -> Array:
+	return among.map(func(d: Node) -> Dictionary: return d.status())
 
 
-func _get_home_status(_args: Dictionary) -> Dictionary:
-	var status := {"time": time_text()}
-	for kind: String in ["lights", "doors", "cameras"]:
-		status[kind] = call(kind).map(func(d: Node) -> Dictionary: return d.status())
+func _get_home_status(args: Dictionary) -> Dictionary:
+	var wrong := _check(args, {}, [])
+	if wrong:
+		return _refuse(wrong)
+	var status := {"time": time_text(), "mains_power": mains}
+	if outdoors:
+		status.outdoors = {"weather": outdoors.weather, "temperature_f": roundf(outdoors.temperature())}
+	if thermostat():
+		status.thermostat = thermostat().status()
+	for kind: String in ["lights", "doors", "cameras", "feeders", "roombas"]:
+		var all := _statuses(call(kind))
+		if all:
+			status[kind] = all
 	return _done(status)
 
 
 func _set_light(args: Dictionary) -> Dictionary:
 	var wrong := _check(args, {"room": TYPE_STRING, "light": TYPE_STRING, "power": TYPE_BOOL,
-		"brightness": TYPE_FLOAT, "color_temp_k": TYPE_FLOAT}, ["room"])
+		"brightness": [1, 100], "color_temp_k": [2200, 6500]}, ["room"])
 	if wrong:
 		return _refuse(wrong)
-	if _find(lights(), "room", args.room) == null:
-		return _no_such("lit room", args.room, lights(), "room")
-	var room := str(args.room).to_lower().strip_edges().replace(" ", "_")
-	var here := lights().filter(func(l: Node) -> bool: return l.room == room)
+	var here := lights()
+	if _tidy(args.room) != "all":
+		if _find(here, "room", args.room) == null:
+			return _no_such("room with lights", args.room, here, "room")
+		here = here.filter(func(l: Node) -> bool: return l.room == _tidy(args.room))
 	if args.get("light") != null:
-		var one := _find(here, "id", args.light)
-		if one == null:
-			return _no_such("light in the %s" % room, args.light, here, "id")
-		here = [one]
+		if _find(here, "id", args.light) == null:
+			return _no_such("light there", args.light, here, "id")
+		here = here.filter(func(l: Node) -> bool: return l.id == _tidy(args.light))
 	untouched = false
 	var problem := ""
-	for i in range(here.size() - 1, -1, -1):  # all fade together: only the last one is waited for
-		if i > 0:
+	for i in here.size():  # they all fade together, so waiting for the last one is enough
+		if i < here.size() - 1:
 			here[i].change(args.get("power"), args.get("brightness"), args.get("color_temp_k"), "app")
 		else:
 			problem = await here[i].change(args.get("power"), args.get("brightness"), args.get("color_temp_k"), "app")
-	if problem:
-		return _refuse(problem)
-	return _done({"lights": here.map(func(l: Node) -> Dictionary: return l.status())})
+	return _refuse(problem) if problem else _done({"lights": _statuses(here)})
 
 
 func _set_door(args: Dictionary) -> Dictionary:
 	var wrong := _check(args, {"door": TYPE_STRING, "open": TYPE_BOOL}, ["door", "open"])
 	if wrong:
 		return _refuse(wrong)
-	var door := _find(doors(), "id", args.door)
-	if door == null:
+	var wanted := door(args.door)
+	if wanted == null:
 		return _no_such("door", args.door, doors(), "id")
 	untouched = false
-	var problem: String = await door.set_open(args.open, "app")
-	return _refuse(problem) if problem else _done(door.status())
+	var problem: String = await wanted.set_open(args.open, "app")
+	return _refuse(problem) if problem else _done(wanted.status())
+
+
+func _set_lock(args: Dictionary) -> Dictionary:
+	var wrong := _check(args, {"door": TYPE_STRING, "locked": TYPE_BOOL}, ["door", "locked"])
+	if wrong:
+		return _refuse(wrong)
+	var wanted := door(args.door)
+	if wanted == null:
+		return _no_such("door", args.door, doors(), "id")
+	untouched = false
+	var problem: String = await wanted.set_locked(args.locked, "app")
+	return _refuse(problem) if problem else _done(wanted.status())
+
+
+func _set_thermostat(args: Dictionary) -> Dictionary:
+	var wrong := _check(args, {"target_f": [50, 85], "mode": ["heat", "cool", "auto", "off"]}, [])
+	if wrong:
+		return _refuse(wrong)
+	if thermostat() == null:
+		return _refuse("There is no thermostat.")
+	untouched = false
+	var problem: String = thermostat().adjust(args.get("target_f"), args.get("mode"), "app")
+	return _refuse(problem) if problem else _done(thermostat().status())
+
+
+func _feed_pets(args: Dictionary) -> Dictionary:
+	var wrong := _check(args, {"feeder": TYPE_STRING, "portions": [1, 6]}, ["feeder"])
+	if wrong:
+		return _refuse(wrong)
+	var wanted := feeder(args.feeder)
+	if wanted == null:
+		return _no_such("feeder", args.feeder, feeders(), "id")
+	untouched = false
+	var problem: String = await wanted.dispense(roundi(args.get("portions", 1)), "app")
+	return _refuse(problem) if problem else _done(wanted.status())
+
+
+## Find the roomba a command is for. Returns {roomba} or a refusal.
+func _which_roomba(args: Dictionary, allowed := {}) -> Dictionary:
+	var wrong := _check(args, allowed.merged({"roomba": TYPE_STRING}), ["roomba"])
+	if wrong:
+		return _refuse(wrong)
+	var wanted := roomba(args.roomba)
+	return {"roomba": wanted} if wanted else _no_such("roomba", args.roomba, roombas(), "id")
+
+
+func _roomba_clean(args: Dictionary) -> Dictionary:
+	var which := _which_roomba(args, {"room": TYPE_STRING})
+	if not which.has("roomba"):
+		return which
+	var where := _tidy(args.room) if args.get("room") != null else "all"
+	if where != "all" and room(where) == null:
+		return _no_such("room", args.room, rooms(), "id")
+	untouched = false
+	var problem: String = which.roomba.clean(where)
+	return _refuse(problem) if problem else _done(which.roomba.status())
+
+
+func _roomba_stop(args: Dictionary) -> Dictionary:
+	var which := _which_roomba(args)
+	if not which.has("roomba"):
+		return which
+	var problem: String = which.roomba.stop()
+	return _refuse(problem) if problem else _done(which.roomba.status())
+
+
+func _roomba_dock(args: Dictionary) -> Dictionary:
+	var which := _which_roomba(args)
+	if not which.has("roomba"):
+		return which
+	var problem: String = which.roomba.go_home()
+	return _refuse(problem) if problem else _done(which.roomba.status())
+
+
+func _roomba_wait(args: Dictionary) -> Dictionary:
+	var which := _which_roomba(args, {"seconds": [1, PATIENCE]})
+	if not which.has("roomba"):
+		return which
+	var left: float = args.get("seconds", 30.0)
+	while left > 0.0 and (which.roomba.state in ["cleaning", "returning"] or which.roomba.will_resume):
+		await get_tree().physics_frame
+		left -= get_physics_process_delta_time()
+	return _done(which.roomba.status())
+
+
+func _move_camera(args: Dictionary) -> Dictionary:
+	var wrong := _check(args, {"camera": TYPE_STRING, "pan": TYPE_FLOAT, "tilt": TYPE_FLOAT, "zoom": TYPE_FLOAT,
+		"night_vision": ["auto", "on", "off"]}, ["camera"])
+	if wrong:
+		return _refuse(wrong)
+	var wanted := camera(args.camera)
+	if wanted == null:
+		return _no_such("camera", args.camera, cameras(), "id")
+	untouched = false
+	var problem: String = await wanted.aim(args.get("pan"), args.get("tilt"), args.get("zoom"))
+	if problem:
+		return _refuse(problem)
+	if args.get("night_vision") != null:
+		wanted.night_vision = args.night_vision
+	return _done(wanted.status())
 
 
 func _camera_snapshot(args: Dictionary) -> Dictionary:
-	var wrong := _check(args, {"camera": TYPE_STRING, "night_vision": TYPE_STRING}, ["camera"])
+	var wrong := _check(args, {"camera": TYPE_STRING, "night_vision": ["auto", "on", "off"]}, ["camera"])
 	if wrong:
 		return _refuse(wrong)
-	var camera := _find(cameras(), "id", args.camera)
-	if camera == null:
+	var wanted := camera(args.camera)
+	if wanted == null:
 		return _no_such("camera", args.camera, cameras(), "id")
-	var mode: String = args.night_vision if args.get("night_vision") != null else camera.night_vision
-	if mode not in ["auto", "on", "off"]:
-		return _refuse("night_vision must be auto, on or off.")
-	var shot: Dictionary = await camera.snapshot(mode)
+	var mode: String = args.night_vision if args.get("night_vision") != null else wanted.night_vision
+	var shot: Dictionary = await wanted.snapshot(mode)
 	if shot.has("error"):
 		return _refuse(shot.error)
-	var info: Dictionary = camera.status()
+	var info: Dictionary = wanted.status()
 	info.night_vision = "on" if shot.night_vision else "off"
 	info.time = time_text()
 	var answer := _done(info)

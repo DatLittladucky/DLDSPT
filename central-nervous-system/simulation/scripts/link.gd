@@ -110,6 +110,8 @@ func _on_happened(event: String, data: Dictionary, alert: bool) -> void:
 
 
 ## Hand over what should still be there the next time the house opens.
-func save(state: Dictionary) -> void:
+## Returns whether anybody was there to take it.
+func save(state: Dictionary) -> bool:
 	if connected:
 		_send({"type": "state", "state": state})
+	return connected
