@@ -252,9 +252,10 @@ func test_weather_time_and_speed() -> void:
 	_push("Snow")
 	equal(home.outdoors.weather, "snow", "weather")
 	_push("Local weather")
-	home.outdoors.wait_for_change(0.0)
-	await seconds(0.2)
-	check(home.outdoors.weather != "snow", "back to local weather")
+	var back_to_normal := func() -> bool:
+		home.outdoors.wait_for_change(0.0)
+		return home.outdoors.weather != "snow"
+	await until(back_to_normal, 2, "back to local weather")  # in winter that is snow too now and then
 	spectator.panel.set_time(6.5)
 	check(absf(home.outdoors.hour() - 6.5) < 0.01, "time is %s" % home.outdoors.hour())
 	_push("20×")
