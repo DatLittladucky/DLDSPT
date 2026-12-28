@@ -20,8 +20,8 @@ The panels set the time and speed, pick the weather (**Local weather** goes back
 would do), add people, pets and things, make something happen (a delivery, a burglar, smoke, a
 power cut, mess) and show each command Claude sends and what came back.
 
-Without a graphics card the window skips antialiasing and lamp shadows, and camera pictures take
-a few seconds each.
+**Window graphics** (Low or High) changes only your window; camera pictures are always full quality.
+Low is picked for you when there is no graphics driver at all. If yours is choppy, click it.
 
 ## How it works
 The house is the only source of truth. `central-nervous-system/server` is a bridge: it hosts a

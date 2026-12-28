@@ -38,11 +38,36 @@ func draws_in_software(adapter: String) -> bool:
 	return SOFTWARE.any(func(name_part: String) -> bool: return adapter.to_lower().contains(name_part))
 
 
+## How good your window looks: "low" or "high". Camera pictures are always taken in full quality.
+var quality := "high"
+
+const SAVED := "user://graphics.cfg"
+
+
+func set_quality(name: String, keep := true) -> void:
+	quality = name
+	var low := name == "low"
+	var window := get_viewport()
+	window.scaling_3d_scale = 0.5 if low else 1.0
+	window.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+	window.positional_shadow_atlas_size = 0 if low else 2048
+	Engine.max_fps = 30 if low else 0
+	home.outdoors.set_window_shadows(not low)
+	if keep:
+		var file := ConfigFile.new()
+		file.set_value("window", "quality", name)
+		file.save(SAVED)
+
+
+func _saved_quality() -> String:
+	var file := ConfigFile.new()
+	var usual := "low" if draws_in_software(RenderingServer.get_video_adapter_name()) else "high"
+	if file.load(SAVED) != OK:
+		return usual
+	return file.get_value("window", "quality", usual)
+
+
 func _ready() -> void:
-	if draws_in_software(RenderingServer.get_video_adapter_name()):
-		# The window alone would take seconds a frame. Camera pictures are not affected.
-		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-		get_viewport().positional_shadow_atlas_size = 0
 	home = get_parent()
 	eye = Camera3D.new()
 	eye.fov = 70.0
@@ -53,6 +78,7 @@ func _ready() -> void:
 	eye.make_current()
 	go_to(Vector3(6.6, 11.5, 17.5), Vector3(6.9, 0, 6.6))
 	await home.ready
+	set_quality(_saved_quality(), false)
 	_build_you()
 	hand = Hand.new()
 	hand.home = home

@@ -24,6 +24,7 @@ var _time: HSlider
 var _choosing_time := false
 var _weather := {}      # weather -> its button
 var _speeds := {}       # speed -> its button
+var _graphics := {}     # quality -> its button
 var _commands: VBoxContainer
 var _events: VBoxContainer
 var _running := {}      # command id -> its row
@@ -185,8 +186,10 @@ func _build_controls(column: VBoxContainer) -> void:
 	_buttons(column, 4, {"ball": "Ball", "bone": "Bone", "sock": "Sock", "parcel": "Parcel"}, _add_thing)
 	_heading(column, "Make something happen")
 	_buttons(column, 2, home.trouble.KINDS, home.trouble.start)
+	_heading(column, "Window graphics (cameras stay sharp)")
+	_graphics = _buttons(column, 2, {"low": "Low", "high": "High"}, spectator.set_quality)
 	_heading(column, KEYS)
-	for button: Button in _weather.values() + _speeds.values():
+	for button: Button in _weather.values() + _speeds.values() + _graphics.values():
 		button.toggle_mode = true
 
 
@@ -324,5 +327,7 @@ func _process(_delta: float) -> void:
 		_time.set_value_no_signal(home.outdoors.hour())
 	for weather: String in _weather:
 		_weather[weather].set_pressed_no_signal(home.outdoors.weather == weather)
+	for name: String in _graphics:
+		_graphics[name].set_pressed_no_signal(spectator.quality == name)
 	for speed: float in _speeds:
 		_speeds[speed].set_pressed_no_signal(Engine.time_scale == speed)

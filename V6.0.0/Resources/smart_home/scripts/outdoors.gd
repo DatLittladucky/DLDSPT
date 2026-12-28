@@ -148,6 +148,8 @@ func _build_ground() -> void:
 static var _tufts: MultiMesh
 static var _horizon: Mesh
 
+var _window_shadows := true
+
 
 static func forget() -> void:
 	_tufts = null
@@ -224,7 +226,8 @@ func _tree_line() -> void:
 
 func _build_sky() -> void:
 	_sun = DirectionalLight3D.new()
-	_sun.shadow_enabled = true
+	_sun.shadow_enabled = _window_shadows
+	add_to_group("sunlit")
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = 26.0
 	add_child(_sun)
@@ -350,3 +353,13 @@ func _repaint() -> void:
 		get_tree().call_group("walls", "let_in", horizon.lerp(Color.WHITE, 0.45), 0.85 * day * lerpf(1.0, 0.6, _grey) + _flash)
 	RenderingServer.global_shader_parameter_set("snow", _snow)
 	_ground.set_shader_parameter("wet", _wet)
+
+
+## The sun's shadow is one setting for the window and the cameras alike, and it is costly.
+func set_window_shadows(on: bool) -> void:
+	_window_shadows = on
+	_sun.shadow_enabled = on
+
+
+func for_picture(taking: bool) -> void:
+	_sun.shadow_enabled = taking or _window_shadows

@@ -265,12 +265,14 @@ func _expose(night: bool, exposure: float) -> Image:
 	_caption.text = "%s   %s%s" % [id.to_upper().replace("_", " "), clock.call(), "   IR" if night else ""]
 	# Sharp shadow maps are big, so each camera only holds them while it needs them.
 	_screen.positional_shadow_atlas_size = 4096
+	get_tree().call_group("sunlit", "for_picture", true)
 	_screen.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if DisplayServer.window_can_draw():
 		await RenderingServer.frame_post_draw
 	else:
 		RenderingServer.force_draw(false)  # minimised: nothing gets drawn unless we insist
 	_screen.positional_shadow_atlas_size = 0
+	get_tree().call_group("sunlit", "for_picture", false)
 	return _screen.get_texture().get_image()
 
 

@@ -308,3 +308,21 @@ func test_window_goes_easy_on_a_machine_without_a_graphics_card() -> void:
 		check(spectator.draws_in_software(adapter), "%s is software" % adapter)
 	for adapter: String in ["NVIDIA GeForce RTX 3060", "Intel(R) UHD Graphics 620", "AMD Radeon RX 6600", "Apple M2"]:
 		check(not spectator.draws_in_software(adapter), "%s is a graphics card" % adapter)
+
+
+func test_low_graphics_cheapens_the_window_but_not_the_cameras() -> void:
+	var window := get_viewport()
+	var sun: DirectionalLight3D = home.outdoors.get("_sun")
+	spectator.set_quality("low", false)
+	equal(window.scaling_3d_scale, 0.5, "window pixels")
+	equal(window.msaa_3d, Viewport.MSAA_DISABLED, "window smoothing")
+	equal(Engine.max_fps, 30, "frame cap")
+	check(not sun.shadow_enabled, "no sun shadow in the window")
+	get_tree().call_group("sunlit", "for_picture", true)
+	check(sun.shadow_enabled, "sun shadow while a picture is taken")
+	get_tree().call_group("sunlit", "for_picture", false)
+	check(not sun.shadow_enabled, "and off again")
+	spectator.set_quality("high", false)
+	equal(window.scaling_3d_scale, 1.0, "full pixels again")
+	equal(Engine.max_fps, 0, "no cap")
+	check(sun.shadow_enabled, "shadow back")
