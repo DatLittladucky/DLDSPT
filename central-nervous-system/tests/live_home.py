@@ -116,7 +116,44 @@ def brightness(image):
     return sum(pixels) / len(pixels)
 
 
-def difference(a, b):
-    """How much two pictures differ, 0 to 255, on average."""
-    a, b = (i.convert("L").resize((128, 72)).tobytes() for i in (a, b))
+def colourfulness(image):
+    """How far the colours are from grey, 0 to 1, on average. Looks past the grain."""
+    small = image.convert("RGB").resize((160, 90), Image.BOX).tobytes()
+    pixels = list(zip(small[::3], small[1::3], small[2::3]))
+    return sum(max(p) - min(p) for p in pixels) / len(pixels) / 255
+
+
+def grain(a, b):
+    """How much two pictures of the same thing differ from pixel to pixel, 0 to 255, on average."""
+    a, b = (i.convert("L").tobytes() for i in (a, b))
     return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+
+
+def blockiness(image):
+    """How much harder the steps between the 8 x 8 blocks of a JPEG are than the steps inside them."""
+    grey = image.convert("L")
+    width, height = grey.size
+    pixels = grey.tobytes()
+    steps = [[], []]
+    for y in range(0, height, 3):
+        for x in range(1, width):
+            steps[x % 8 == 0].append(abs(pixels[y * width + x] - pixels[y * width + x - 1]))
+    inside, between = (sum(s) / len(s) for s in steps)
+    return between / inside
+
+
+def difference(a, b):
+    """How much two pictures differ, 0 to 255, on average. Looks past the grain."""
+    steps = _steps(a, b)
+    return sum(steps) / len(steps)
+
+
+def changed(a, b):
+    """The share of a picture, 0 to 1, that clearly looks different in the other. Grain doesn't get anywhere near it."""
+    steps = _steps(a, b)
+    return sum(step > 15 for step in steps) / len(steps)
+
+
+def _steps(a, b):
+    a, b = (i.convert("L").resize((64, 36), Image.BOX).tobytes() for i in (a, b))
+    return [abs(x - y) for x, y in zip(a, b)]

@@ -7,7 +7,7 @@ const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const LENS := preload("res://shaders/security_camera.gdshader")
 const INFRARED := preload("res://shaders/infrared_sky.gdshader")
-const PICTURE := Vector2i(1024, 576)
+const PICTURE := Vector2i(640, 360)
 const WIDE_ANGLE := 66.0
 const PAN_LIMIT := 170.0
 const TILT_LOW := -85.0
@@ -16,8 +16,10 @@ const MAX_ZOOM := 6.0
 const DEGREES_PER_SECOND := 120.0
 ## Mean brightness (0 to 1) below which "auto" switches to infrared.
 const TOO_DARK := 0.14
-## Share of the picture that may be plain white before it closes the shutter further.
+## Share of the picture that may be brighter than WHITE (0 to 255) before it closes the shutter. The lens shader
+## washes out the colours, so plain white ends up not far above this.
 const GLARE := 0.04
+const WHITE := 216
 const DARKEST_EXPOSURE := 0.1
 
 @export var id := ""
@@ -102,11 +104,11 @@ func _build_eye() -> void:
 	_filter.material.shader = LENS
 	paper.add_child(_filter)
 	_caption = Label.new()
-	_caption.position = Vector2(14, 8)
-	_caption.add_theme_font_size_override("font_size", 20)
+	_caption.position = Vector2(8, 4)
+	_caption.add_theme_font_size_override("font_size", 15)
 	_caption.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
 	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_caption.add_theme_constant_override("outline_size", 6)
+	_caption.add_theme_constant_override("outline_size", 5)
 	paper.add_child(_caption)
 
 
@@ -165,18 +167,32 @@ func snapshot(mode: String) -> Dictionary:
 	_recording.albedo_color = Color.RED
 	_recording.emission = Color.RED
 	var night := mode == "on"
-	var exposure := 1.0
-	var image: Image = await _expose(night, exposure)
+	var image: Image = await _expose(night, 1.0)
 	if mode == "auto" and _mean_light(image) < TOO_DARK:
 		night = true
-		image = await _expose(night, exposure)
-	while not night and _glare(image) > GLARE and exposure > DARKEST_EXPOSURE:
-		exposure *= 0.4 if _glare(image) > 0.25 else 0.65
-		image = await _expose(night, exposure)
+		image = await _expose(night, 1.0)
+	if not night and _highlights(image) > WHITE:
+		image = await _close_shutter(image)
 	_recording.albedo_color = Color("2f6fff")
 	_recording.emission = Color("2f6fff")
 	_busy = false
 	return {"image": image, "night_vision": night}
+
+
+## Let in less light until the bright spots are no longer plain white. Steps alone would make the picture jump
+## whenever the light is close to one, so it settles between the last two.
+func _close_shutter(image: Image) -> Image:
+	var exposure := 1.0
+	var highlights := _highlights(image)
+	var before := Vector2.ZERO
+	while highlights > WHITE and exposure > DARKEST_EXPOSURE:
+		before = Vector2(highlights, exposure)
+		exposure = maxf(exposure * 0.6, DARKEST_EXPOSURE)
+		image = await _expose(false, exposure)
+		highlights = _highlights(image)
+	if highlights > WHITE:
+		return image
+	return await _expose(false, remap(WHITE, highlights, before.x, exposure, before.y))
 
 
 func _expose(night: bool, exposure: float) -> Image:
@@ -215,9 +231,8 @@ func _mean_light(image: Image) -> float:
 	return sum / (255.0 * values.size())
 
 
-func _glare(image: Image) -> float:
+## What the brightest GLARE of the picture starts at, 0 to 255.
+func _highlights(image: Image) -> int:
 	var values := _meter(image)
-	var white := 0
-	for value in values:
-		white += 1 if value > 242 else 0
-	return white / float(values.size())
+	values.sort()
+	return values[int(values.size() * (1.0 - GLARE))]

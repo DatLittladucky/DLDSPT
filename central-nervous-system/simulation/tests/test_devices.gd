@@ -148,3 +148,31 @@ func test_house_comes_back_the_way_it_was_left() -> void:
 		equal(after[kind], before[kind], kind)
 	equal(home.furniture("DeskChair").global_position, Vector3(12.5, 0, 2.0), "the chair")
 	check(home.untouched, "putting it back isn't touching it")
+
+
+## A camera in front of a made-up view: a few bright spots in a dim room, `glow` times as bright as usual.
+class CameraOnTheEdge extends "res://scripts/security_camera.gd":
+	var glow := 1.0
+
+	func _expose(_night: bool, exposure: float) -> Image:
+		var image := Image.create(64, 36, false, Image.FORMAT_RGB8)
+		for x in 64:
+			var light := 1.0 - exp(-glow * exposure * pow((x + 1) / 64.0, 4.0))
+			image.fill_rect(Rect2i(x, 0, 1, 36), Color(light, light, light))
+		return image
+
+
+func test_camera_exposure_follows_the_light_without_jumps() -> void:
+	var eye := CameraOnTheEdge.new()
+	home.add_child(eye)
+	var before := -1.0
+	var worst := 0.0
+	for step in 100:
+		eye.glow = 0.5 * pow(1.05, step)
+		var shot: Dictionary = await eye.snapshot("off")
+		var light: float = eye._mean_light(shot.image) * 255.0
+		if before >= 0.0:
+			worst = maxf(worst, absf(light - before))
+		before = light
+	check(worst < 3.0, "5%% more light changed the picture by %.1f levels" % worst)
+	eye.free()

@@ -3,7 +3,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from tests.live_home import GODOT, LiveHome, brightness, difference
+from tests.live_home import GODOT, LiveHome, blockiness, brightness, colourfulness, difference
 
 CAMERAS = ["porch", "hall", "living_room", "kitchen", "bedroom", "office", "backyard"]
 NIGHT = "hour=23"
@@ -11,9 +11,9 @@ NOON = "hour=12"
 
 
 def blown_out(picture):
-    """The share of a picture that is nothing but white."""
+    """The share of a picture that is nothing but white, or what these cameras make of white."""
     pixels = picture.convert("L").tobytes()
-    return sum(value >= 250 for value in pixels) / len(pixels)
+    return sum(value >= 222 for value in pixels) / len(pixels)
 
 
 def changed(before, after):
@@ -50,6 +50,14 @@ class AtNoonTest(unittest.TestCase):
                 picture = self.home.look(camera)
                 self.assertLess(blown_out(picture), 0.06)
                 self.assertGreater(brightness(picture), 50)
+
+    def test_pictures_look_like_a_cheap_camera_took_them(self):
+        for camera in ("kitchen", "living_room"):
+            with self.subTest(camera):
+                picture = self.home.look(camera)
+                self.assertEqual(picture.size, (640, 360))
+                self.assertGreater(blockiness(picture), 1.4, "compression should show")
+                self.assertLess(colourfulness(picture), 0.12, "colours should be washed out")
 
     def test_camera_turns_and_zooms(self):
         ahead = self.home.look("living_room")

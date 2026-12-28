@@ -11,7 +11,8 @@ const Device := preload("res://scripts/device.gd")
 const Dirt := preload("res://scripts/dirt.gd")
 const Living := preload("res://scripts/living.gd")
 const Loose := preload("res://scripts/loose.gd")
-const JPEG_QUALITY := 0.8
+## Low, as if a cheap chip had to squeeze it through a weak signal.
+const JPEG_QUALITY := 0.35
 const PATIENCE := 50.0
 const SAVE_EVERY := 5.0
 
@@ -508,5 +509,6 @@ func _camera_snapshot(args: Dictionary) -> Dictionary:
 	info.time = time_text()
 	var answer := _done(info)
 	answer.jpeg = shot.image.save_jpg_to_buffer(JPEG_QUALITY)
-	answer.picture = shot.image
+	answer.picture = Image.new()  # exactly what Claude gets to see, squeezed and all
+	answer.picture.load_jpg_from_buffer(answer.jpeg)
 	return answer

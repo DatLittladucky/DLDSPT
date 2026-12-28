@@ -1,7 +1,7 @@
 """One furnished room, one light, one door and one camera, driven the way Claude drives them."""
 import unittest
 
-from tests.live_home import GODOT, LiveHome, brightness, difference
+from tests.live_home import GODOT, LiveHome, brightness, changed, grain
 
 
 @unittest.skipUnless(GODOT, "Godot isn't installed (put it on PATH or set GODOT)")
@@ -36,7 +36,8 @@ class ProofOfConceptTest(unittest.TestCase):
         again = self.home.look("kitchen", night_vision="off")
         self.assertTrue(self.home.ask("set_door", door="back", open=True)["open"])
         opened = self.home.look("kitchen", night_vision="off")
-        self.assertGreater(difference(shut, opened), 4 * difference(shut, again) + 1)
+        self.assertLess(changed(shut, again), 0.002)
+        self.assertGreater(changed(shut, opened), 0.02)
         self.assertTrue(self.home.ask("get_home_status")["doors"][0]["open"])
 
     def test_camera_switches_to_infrared_by_itself_in_the_dark(self):
@@ -48,9 +49,17 @@ class ProofOfConceptTest(unittest.TestCase):
         infrared = self.home.look("kitchen")
         self.assertGreater(brightness(infrared), brightness(plain) + 40)
 
-    def test_picture_is_a_full_size_jpeg(self):
+    def test_dark_pictures_are_grainier(self):
+        def grain_now():
+            return grain(*(self.home.look("kitchen", night_vision="off") for _ in range(2)))
+        self.home.ask("set_light", room="kitchen", power=True, brightness=100)
+        lit = grain_now()
+        self.home.ask("set_light", room="kitchen", power=False)
+        self.assertGreater(grain_now(), 1.5 * lit)
+
+    def test_picture_is_a_jpeg(self):
         picture = self.home.look("kitchen")
-        self.assertEqual((picture.format, picture.size), ("JPEG", (1024, 576)))
+        self.assertEqual((picture.format, picture.size), ("JPEG", (640, 360)))
 
     def test_unknown_names_are_refused_with_the_real_ones(self):
         self.assertIn("kitchen", self.home.refusal("set_light", room="attic", power=True))
