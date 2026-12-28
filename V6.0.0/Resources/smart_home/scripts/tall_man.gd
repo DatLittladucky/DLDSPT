@@ -1,13 +1,16 @@
 extends Node3D
-## A very tall man in a black suit, with no face. Nobody ever sees him move. He is somewhere among the trees, looking
-## into one of the cameras, and then he isn't. Notes turn up on the trunks.
+## The Birch Man: far too tall and far too thin, made of the same bark as the birches, so that he passes for one until
+## you see the arms. Nobody ever sees him move. He is somewhere among the trees, looking into one of the cameras, and
+## then he isn't. Notes turn up on the trunks.
 
 const Person := preload("res://scripts/person.gd")
 const Navigation := preload("res://scripts/navigation.gd")
+const BARK := "res://assets/woods/bark_birch.webp"
+const REACH := 1.45  # how much longer than a person's his arms are
 const MOST := 8  # notes at a time, and then the oldest has blown away
 const CLOSE := 7.5  # metres: nobody gets nearer to him than this
 const WORDS: Array[String] = [
-	"IT IS NOT THE TREES THAT MOVE", "COUNT THEM AGAIN", "I WAS HERE BEFORE THE PATH", "WHO IS BEHIND THE GLASS",
+	"IT IS NOT THE TREES THAT MOVE", "YOU TOOK ME FOR A TREE", "COUNT THEM AGAIN", "I WAS HERE BEFORE THE PATH", "WHO IS BEHIND THE GLASS",
 	"SEVEN EYES AND NOT ONE SEES ME", "I KNOW YOU ARE LOOKING", "THE PATH GOES ROUND SO DO YOU", "DO NOT LOOK AWAY",
 	"HE KEEPS WHAT WALKS ALONE", "YOU SAW ME FIRST", "NO ONE LEFT THE TOWER", "STILL WATCHING?",
 ]
@@ -29,6 +32,7 @@ const SPOTS: Array = [
 
 var home: Node3D
 var notes: Array[Node3D] = []
+var bark: StandardMaterial3D
 var _body: Node3D
 var _awake := false
 var _until := 0.0
@@ -42,25 +46,99 @@ func _ready() -> void:
 func _build() -> void:
 	_body = Person.new()
 	add_child(_body)
-	_body.build_person({"model": "man_1", "skin": Color.WHITE, "hair": Color.BLACK, "shirt": Color("0b0b0d"), "trousers": Color("0a0a0c"),
-		"long_hair": false, "beard": false, "long_sleeves": true, "top": "jacket", "under": Color("e4e4e2"), "shoes": "leather"})
-	_body.scale = Vector3(1.14, 1.27, 1.14)
-	var pale := StandardMaterial3D.new()
-	pale.albedo_color = Color("d9d6d0")
-	pale.roughness = 0.8
-	var black := StandardMaterial3D.new()
-	black.albedo_color = Color("050506")
+	_body.build_person({"model": "man_1", "skin": Color.WHITE, "hair": Color.WHITE, "shirt": Color.WHITE, "trousers": Color.WHITE,
+		"long_hair": false, "beard": false, "long_sleeves": true, "shoes": "leather"})
+	_body.scale = Vector3(0.84, 1.3, 0.84)
+	bark = _bark(Color("aaa79b"))
 	for part: Node in _body._bones.get_children():
 		if not part is MeshInstance3D:
 			continue
 		if String(part.name) in ["eyes", "brows", "hair"]:
 			_body._bones.remove_child(part)
 			part.free()
-		elif part.name == &"skin":
-			part.material_override = pale
-		elif part.name == &"leather":
-			part.material_override = black
+		else:
+			part.material_override = bark
+	_body.phone.free()
+	_body.phone = null
+	for bone: int in [_body.ELBOW, _body.WRIST]:
+		for side in 2:
+			var i: int = bone + _body.RIGHT * side
+			_body._bones.set_bone_pose_position(i, _body._rest[i] * REACH)
 	_body.set_process(false)  # not so much as a breath
+
+
+func _bark(tint: Color) -> StandardMaterial3D:
+	var picture := Image.new()
+	picture.load_webp_from_buffer(FileAccess.get_file_as_bytes(BARK))
+	picture.adjust_bcs(0.95, 1.5, 1.0)  # black knots that still show from across a clearing
+	picture.generate_mipmaps()
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = ImageTexture.create_from_image(picture)
+	material.albedo_color = tint
+	material.roughness = 0.95
+	material.uv1_triplanar = true  # wrapped round him like round a trunk, whatever he's shaped like
+	material.uv1_scale = Vector3(1.6, 0.8, 1.6)
+	return material
+
+
+## A limb of a tree from one place to another, thinner at the far end.
+func _limb(to: Node3D, from: Vector3, end: Vector3, thick: float, material: Material) -> void:
+	var twig := MeshInstance3D.new()
+	var shape := CylinderMesh.new()
+	shape.bottom_radius = thick
+	shape.top_radius = thick * 0.45
+	shape.height = from.distance_to(end)
+	shape.radial_segments = 6
+	shape.rings = 0
+	twig.mesh = shape
+	twig.material_override = material
+	var along := (end - from).normalized()
+	var across := along.cross(Vector3.FORWARD if absf(along.z) < 0.9 else Vector3.RIGHT).normalized()
+	twig.transform = Transform3D(Basis(across, along, across.cross(along)), (from + end) / 2)
+	to.add_child(twig)
+
+
+## A crooked branch that forks, and forks again, no two sides alike.
+func _branch(to: Node3D, from: Vector3, way: Vector3, long: float, thick: float, forks: int, random: RandomNumberGenerator, material: Material) -> void:
+	var kink := from + way.normalized() * long * 0.55 + Vector3(random.randf_range(-1, 1), random.randf_range(-0.4, 0.4), random.randf_range(-1, 1)) * long * 0.16
+	var end := from + way.normalized() * long
+	_limb(to, from, kink, thick, material)
+	_limb(to, kink, end, thick * 0.7, material)
+	if forks == 0:
+		return
+	var first := -1.0 if random.randf() < 0.5 else 1.0
+	for fork: Array in [[end, first, 0.75], [kink if random.randf() < 0.5 else end, -first, 0.55]]:
+		var next := way.normalized() + Vector3(fork[1] * random.randf_range(0.3, 1.1), random.randf_range(-0.35, 0.6), random.randf_range(-0.7, 0.7))
+		_branch(to, fork[0], next, long * fork[2] * random.randf_range(0.75, 1.15), thick * 0.55, forks - 1, random, material)
+
+
+## Bare branches out of the top of him, twigs where his fingers would be, and a split in the bark where a face would.
+## Made once he is standing where he was built, at the origin and facing north.
+func _grow() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 1009
+	var wood := _bark(Color("55504a"))
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("120e0b")
+	dark.roughness = 1.0
+	var branches := Node3D.new()
+	branches.name = "Branches"
+	add_child(branches)
+	var head: Vector3 = to_local(_body.where("head"))
+	var crown := head + Vector3(0, 0.2, 0)
+	for limb: Array in [[Vector3(-0.9, 0.8, 0.1), 0.46], [Vector3(0.45, 1.2, 0.0), 0.34], [Vector3(0.1, 1.0, 0.4), 0.2], [Vector3(-0.15, 1.0, -0.2), 0.26]]:
+		_branch(branches, crown - Vector3(0, 0.06, 0), limb[0], limb[1], 0.042, 3, random, wood)
+	for side: String in ["left", "right"]:
+		var wrist: Vector3 = to_local(_body.where("wrist_" + side))
+		var out := signf(wrist.x - head.x)
+		for finger in 4:
+			var spread := Vector3(out * (0.03 + finger * 0.035), -1.0, (finger - 1.5) * 0.09)
+			_branch(branches, wrist + Vector3(0, -0.03, (finger - 1.5) * 0.02), spread, random.randf_range(0.2, 0.34), 0.015, 1, random, wood)
+	# The split: a few dark slivers down the front of the head, not quite in line.
+	var from := head + Vector3(0, 0.2, -0.118)
+	for step: Array in [[Vector3(0.012, -0.07, -0.014), 0.007], [Vector3(-0.022, -0.075, -0.004), 0.016], [Vector3(0.014, -0.085, 0.012), 0.009]]:
+		_limb(branches, from, from + step[0], step[1], dark)
+		from += step[0]
 
 
 ## Somebody pressed the button: there he is, and there is something new on a tree.
@@ -68,6 +146,10 @@ func summon(to: Node3D) -> void:
 	home = to
 	if _body == null:
 		_build()
+		var stood := global_transform
+		global_transform = Transform3D.IDENTITY
+		_grow()
+		global_transform = stood
 	_awake = true
 	_leave_note()
 	_appear()

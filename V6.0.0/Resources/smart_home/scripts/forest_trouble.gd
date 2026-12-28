@@ -5,7 +5,7 @@ const Creature := preload("res://scripts/creature.gd")
 const Witnesses := preload("res://scripts/witnesses.gd")
 const Crews := preload("res://scripts/crews.gd")
 const TallMan := preload("res://scripts/tall_man.gd")
-const KINDS := {"skinwalker": "The Skinwalker", "slender": "Slender Man"}
+const KINDS := {"skinwalker": "The Skinwalker", "birch": "The Birch Man"}
 
 var home: Node3D
 var creature: Node3D
@@ -26,7 +26,7 @@ func _ready() -> void:
 
 
 func start(kind: String) -> void:
-	if kind == "slender":
+	if kind == "birch":
 		tall_man.summon(home)
 		return
 	if kind != "skinwalker":
