@@ -48,11 +48,11 @@ func set_quality(name: String, keep := true) -> void:
 	quality = name
 	var low := name == "low"
 	var window := get_viewport()
-	window.scaling_3d_scale = 0.5 if low else 1.0
+	window.scaling_3d_scale = 0.75 if low else 1.0
 	window.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
-	window.positional_shadow_atlas_size = 0 if low else 2048
 	Engine.max_fps = 30 if low else 0
-	home.outdoors.set_window_shadows(not low)
+	# Never size the shadow atlas to 0: lamps that still cast shadows then paint everything flat grey.
+	get_tree().call_group("sunlit", "set_window_shadows", not low)
 	if keep:
 		var file := ConfigFile.new()
 		file.set_value("window", "quality", name)

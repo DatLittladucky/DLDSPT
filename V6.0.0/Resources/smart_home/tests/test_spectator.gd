@@ -314,7 +314,7 @@ func test_low_graphics_cheapens_the_window_but_not_the_cameras() -> void:
 	var window := get_viewport()
 	var sun: DirectionalLight3D = home.outdoors.get("_sun")
 	spectator.set_quality("low", false)
-	equal(window.scaling_3d_scale, 0.5, "window pixels")
+	equal(window.scaling_3d_scale, 0.75, "window pixels")
 	equal(window.msaa_3d, Viewport.MSAA_DISABLED, "window smoothing")
 	equal(Engine.max_fps, 30, "frame cap")
 	check(not sun.shadow_enabled, "no sun shadow in the window")
@@ -326,3 +326,15 @@ func test_low_graphics_cheapens_the_window_but_not_the_cameras() -> void:
 	equal(window.scaling_3d_scale, 1.0, "full pixels again")
 	equal(Engine.max_fps, 0, "no cap")
 	check(sun.shadow_enabled, "shadow back")
+
+
+func test_low_graphics_turns_lamp_shadows_off_without_breaking_the_lamps() -> void:
+	var bulbs: Array = home.find_children("*", "OmniLight3D", true, false) + home.find_children("*", "SpotLight3D", true, false)
+	spectator.set_quality("low", false)
+	check(get_viewport().positional_shadow_atlas_size > 0, "shadow memory stays, or lit things turn flat grey")
+	check(bulbs.all(func(b: Light3D) -> bool: return not b.shadow_enabled), "no lamp shadows in the window")
+	get_tree().call_group("sunlit", "for_picture", true)
+	check(bulbs.any(func(b: Light3D) -> bool: return b.shadow_enabled), "lamp shadows while a picture is taken")
+	get_tree().call_group("sunlit", "for_picture", false)
+	spectator.set_quality("high", false)
+	check(bulbs.any(func(b: Light3D) -> bool: return b.shadow_enabled), "lamp shadows back")

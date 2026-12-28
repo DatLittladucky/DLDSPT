@@ -14,6 +14,7 @@ const COOLEST := 6500
 @export_range(2200, 6500) var kelvin := 2700
 @export var reach := 6.5
 
+var _window_shadows := true
 var _bulb: OmniLight3D
 var _bounce: OmniLight3D  # a hint of the light that walls and floors would throw back
 var _glass: StandardMaterial3D
@@ -24,7 +25,8 @@ func _ready() -> void:
 	_glass = Shapes.paint(Color("fff4e0"))
 	_glass.emission_enabled = true
 	_bulb = OmniLight3D.new()
-	_bulb.shadow_enabled = true
+	_bulb.shadow_enabled = _window_shadows
+	add_to_group("sunlit")
 	_bulb.shadow_bias = 0.05
 	_bulb.omni_range = reach
 	_bulb.omni_attenuation = 1.1
@@ -153,3 +155,12 @@ func _tint() -> Color:
 			return stops[below].lerp(stops[stop], inverse_lerp(below, stop, kelvin) if stop > below else 0.0)
 		below = stop
 	return stops[COOLEST]
+
+
+func set_window_shadows(on: bool) -> void:
+	_window_shadows = on
+	_bulb.shadow_enabled = on
+
+
+func for_picture(taking: bool) -> void:
+	_bulb.shadow_enabled = taking or _window_shadows
