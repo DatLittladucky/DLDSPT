@@ -65,6 +65,11 @@ func is_near(at: Vector3, near: float, service := "") -> bool:
 		return b.has_meta("duty") and (service == "" or b.get_meta("duty") == service) and b.global_position.distance_to(at) < near)
 
 
+## Nobody has been sent for, or they have all left again.
+func is_quiet() -> bool:
+	return _out.is_empty()
+
+
 func _attend(service: String) -> void:
 	await get_tree().create_timer(randf_range(20, 40), false, true).timeout
 	while is_near(home.woods.access[0], 9.0):  # one crew at a time on the way in from the car park
@@ -397,7 +402,7 @@ func _keep_watch(who: Node3D, place: Vector3) -> void:
 	if who.has_meta("found"):
 		await _look_after(who)
 		return
-	var close: Array = home.living().filter(func(b: Node3D) -> bool: return b.has_meta("witness") and b.global_position.distance_to(place) < 12.0)
+	var close: Array = home.living().filter(func(b: Node3D) -> bool: return b.has_meta("witness") and witnesses.is_fine(b) and b.global_position.distance_to(place) < 12.0)
 	if close:
 		await _ask(who, close[0])
 		return

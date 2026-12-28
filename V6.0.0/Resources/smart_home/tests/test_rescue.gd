@@ -293,3 +293,135 @@ func test_whoever_is_called_for_nothing_looks_round_where_they_were_sent() -> vo
 		return times_heard("emergency_help", {"service": "ambulance", "outcome": "nobody_found"}) == 1, 400, "them giving up")
 	check(closest[0] < 6.0, "they never got closer to the oak than %.1f m" % closest[0])
 	await _all_over(60)
+
+
+# ---------- while it is about ----------
+func test_it_keeps_away_from_whoever_came_to_help() -> void:
+	home.scout.free()
+	var it: Node3D = home.trouble.creature
+	home.outdoors.set_hour(23.0)
+	it.summon(home)
+	for hiker: Node3D in home.hikers():
+		hiker.free()
+	var hiker := _hiker(60)
+	var other := _hiker(180)
+	hiker.obedient = true
+	other.obedient = true
+	equal(it._targets().size(), 2, "people it could go after")
+	var officer: Node3D = home.welcome("person", "Police officer", home.woods.trail[66])
+	home.trouble.crews._out["police"] = {}
+	officer.set_meta("crew", true)
+	officer.set_meta("duty", "police")
+	equal(it._targets(), [other], "people it could go after with an officer there")
+	other.free()
+	it._put(home.woods.trail[74])
+	it._prey = hiker
+	it._patience = -100.0
+	await seconds(20.0)
+	equal(times_heard("scream"), 0, "screams next to an officer")
+	equal(home.hikers().size(), 1, "hikers, as nobody new turns up")
+	check(_apart(it, officer) > 9.0, "it is only %.1f m from the officer" % _apart(it, officer))
+
+
+func test_whoever_sees_it_runs_and_rings_from_further_away() -> void:
+	home.scout.free()
+	home.outdoors.set_hour(23.0)
+	var it: Node3D = home.trouble.creature
+	it.summon(home)
+	for hiker: Node3D in home.hikers():
+		hiker.free()
+	var body := await _victim(STRAIGHT + 8)
+	it._wait = 1000.0
+	it._way = []
+	it._patience = 1000.0
+	it._put(body.global_position + Vector3(0.8, 0, 0))
+	var hiker := _hiker(STRAIGHT - 8)
+	home.hike(hiker, false)
+	await until(func() -> bool: return hiker.has_meta("found"), 20, "them noticing")
+	var before := _apart(hiker, it)
+	var quickest := 0.0
+	for i in 60 * 40:
+		await get_tree().physics_frame
+		quickest = maxf(quickest, hiker._body.walking)
+		if hiker._body.calling:
+			break
+	check(hiker._body.calling, "they never rang")
+	check(quickest > 2.5, "they strolled off at %.1f m/s" % quickest)
+	check(_apart(hiker, it) > before + 5.0, "they rang %.1f m from it, and saw it from %.1f m" % [_apart(hiker, it), before])
+	await until(func() -> bool: return _rang("ambulance") == 1, 30, "them ringing 999")
+	it._put(home.woods.trail[60])
+	await until(func() -> bool: return _is_with(hiker, body), 60, "them going back to help")
+
+
+func test_nobody_falls_across_somebody_else_or_into_a_tree() -> void:
+	home.scout.free()
+	var tree: Vector3 = home.woods.trunks.filter(func(t: Vector3) -> bool: return t.z > 0.3 and t.z < 0.4 and absf(t.x) < 20.0 and absf(t.y) < 20.0)[0]
+	var joints := ["head", "chest", "hips", "ankle_left", "ankle_right"]
+	var closest := INF
+	var trunk := INF
+	for turn in 6:
+		var body := await _victim(60)
+		var chest: Vector3 = body._body.where("chest")
+		var helper: Node3D = home.welcome("person", "Hiker", chest + Vector3.FORWARD.rotated(Vector3.UP, turn * TAU / 6) * 0.74)
+		var walker: Node3D = home.welcome("person", "Hiker", Vector3(tree.x, 0, tree.y) + Vector3.FORWARD.rotated(Vector3.UP, turn * TAU / 6) * (tree.z + 0.35))
+		walker.rotation.y = turn * 1.3
+		await seconds(0.1)
+		helper.face(chest)
+		helper._body.calling = true
+		home.trouble.creature._strike(helper)
+		home.trouble.creature._strike(walker)
+		await seconds(2.0)
+		check(not helper._body.calling, "they are still on the phone")
+		check(_apart(helper, body) < 2.2, "they were thrown %.1f m" % _apart(helper, body))
+		for one: String in joints:
+			var at: Vector3 = helper._body.where(one)
+			var by: Vector3 = walker._body.where(one)
+			trunk = minf(trunk, Vector2(by.x - tree.x, by.z - tree.y).length() - tree.z)
+			for other: String in joints:
+				var to: Vector3 = body._body.where(other)
+				closest = minf(closest, Vector2(at.x - to.x, at.z - to.z).length())
+		for somebody: Node3D in [body, helper, walker]:
+			somebody.free()
+	check(closest > 0.4, "somebody lies across somebody else: %.2f m" % closest)
+	check(trunk > 0.05, "somebody lies in a tree: %.2f m" % trunk)
+
+
+func test_whoever_hears_a_scream_stops_and_looks_that_way() -> void:
+	home.scout.free()
+	var hiker := _hiker(60)
+	home.hike(hiker, false)
+	await seconds(2.0)
+	var body := await _victim(110)
+	var stood := 0
+	var looked := 0
+	for i in 60 * 12:
+		await get_tree().physics_frame
+		if hiker._body.walking < 0.05:
+			var to := (body.global_position - hiker.global_position) * Vector3(1, 0, 1)
+			stood += 1
+			looked += int(hiker._body.searching and -hiker.global_basis.z.dot(to.normalized()) > 0.95)
+	check(stood > 60 * 3 and looked > stood * 0.7, "they stood there for %d moments and looked that way for %d" % [stood, looked])
+	await until(func() -> bool: return hiker._body.walking > 0.5, 10, "them walking on")
+
+
+## Such as when somebody picked them up and put them down again.
+func test_a_hiker_who_is_somewhere_else_walks_back_to_the_trail_round_the_trees() -> void:
+	home.scout.free()
+	var into := 0
+	for along: int in [30, 90, 150]:
+		var hiker := _hiker(along)
+		home.hike(hiker, false)
+		await seconds(3.0)
+		hiker.global_position = home.CAMP + Vector3(1.2, 0, -1.2)
+		hiker.interrupt()
+		var back := false
+		for i in 60 * 40:
+			await get_tree().physics_frame
+			var at := hiker.global_position
+			into += int(home.woods.trunks.any(func(t: Vector3) -> bool: return Vector2(t.x - at.x, t.y - at.z).length() < t.z))
+			if home.woods.trail.any(func(p: Vector3) -> bool: return p.distance_to(at) < 0.4) and i > 60:
+				back = true
+				break
+		check(back, "they never got back to the trail")
+		hiker.free()
+	equal(into, 0, "moments in a tree")

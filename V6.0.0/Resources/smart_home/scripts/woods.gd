@@ -121,6 +121,12 @@ func _from_bridge(at: Vector3) -> Vector2:
 	return Vector2(from.dot(way), from.dot(way.orthogonal()))
 
 
+## Whether somewhere is next to the footbridge, or on it but closer to its edge than this.
+func is_beside_bridge(at: Vector3, edge: float) -> bool:
+	var from := _from_bridge(at).abs()
+	return from.x < bridge.long + 0.2 and from.y > bridge.wide - edge and from.y < 2.0
+
+
 ## How much room there is to either side on the footbridge. Nothing if somewhere isn't on it.
 func room_on_bridge(at: Vector3) -> float:
 	var from := _from_bridge(at).abs()

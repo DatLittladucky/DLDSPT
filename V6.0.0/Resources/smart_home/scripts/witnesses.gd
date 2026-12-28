@@ -6,11 +6,14 @@ const Navigation := preload("res://scripts/navigation.gd")
 const BY_DAY := 16.0
 const BY_TORCH := 9.0
 const RUN := 2.3
+const FLEE := 3.1
 ## How far from somebody on the ground you keep out of the way, and how close a crew is when you make room for it.
 const ASIDE := 3.4
 const COMING := 9.0
 ## Nobody goes to help while what did it is still this close.
 const TOO_CLOSE := 8.0
+const EARSHOT := 45.0
+const ATTACKED := "Something came out of the trees and attacked somebody"
 ## How many seconds they stay if nobody comes.
 const PATIENCE := 600.0
 
@@ -80,6 +83,28 @@ func matters(who: Variant, body: Variant) -> bool:
 	return is_fine(who) and is_instance_valid(body) and body.has_meta("down")
 
 
+## Everybody out walking who hears a scream stops and looks that way.
+func hear(at: Vector3) -> void:
+	for who: Node3D in home.hikers():
+		if not who.has_meta("found") and who.global_position.distance_to(at) < EARSHOT:
+			who.set_meta("heard", at)
+			who.interrupt()
+
+
+func listen(who: Node3D) -> void:
+	var at: Vector3 = who.get_meta("heard")
+	who.remove_meta("heard")
+	who.pose = "stand"
+	await who.stay(randf_range(0.1, 0.6))
+	if not is_fine(who):
+		return
+	who.face(at)
+	who._body.searching = true
+	await who.stay(randf_range(4, 9))
+	if is_instance_valid(who):
+		who._body.searching = false
+
+
 # ---------- helping ----------
 ## They can't believe it, run over, see how bad it is and ring 999. Then they wait there until somebody has taken over.
 func help(who: Node3D) -> void:
@@ -90,6 +115,9 @@ func help(who: Node3D) -> void:
 		who.face(body.global_position)
 		await who.stay(randf_range(3, 7))  # somebody is seeing to them, so they have a look and turn back
 	else:
+		if _is_dangerous(body):
+			await _run_for_it(who)
+			await _ring(who, body, ATTACKED)
 		await go_and_see(who, body)
 		await _ring(who, body)
 		await wait_with(who, body)
@@ -129,13 +157,46 @@ func go_and_see(who: Node3D, body: Variant, shocked := true) -> void:
 		await who.stay(randf_range(3, 6))
 
 
-func _is_dangerous(body: Node3D) -> bool:
+func _is_dangerous(body: Variant) -> bool:
 	var it: Node3D = get_parent().creature
-	return it.visible and it.global_position.distance_to(body.global_position) < TOO_CLOSE
+	return is_instance_valid(body) and it.visible and it.global_position.distance_to(body.global_position) < TOO_CLOSE
+
+
+## They see what did it, freeze, and then run along the trail until they are well away from it.
+func _run_for_it(who: Node3D) -> void:
+	var it: Node3D = get_parent().creature
+	who.pose = "stand"
+	who._body.calling = false
+	who._body.searching = false
+	who.face(it.global_position)
+	await who.stay(randf_range(0.4, 1.1))
+	if not is_fine(who):
+		return
+	who.pace = FLEE
+	var trail: Array = home.woods.trail
+	var here: int = home.woods.closest(who.global_position)
+	var ways: Array = [1, -1].map(func(turn: int) -> Array: return range(2, 44).map(func(i: int) -> Vector3: return trail[posmod(here + i * turn, trail.size())]))
+	ways.sort_custom(func(a: Array, b: Array) -> bool: return a[16].distance_to(it.global_position) > b[16].distance_to(it.global_position))
+	await who.walk_along(PackedVector3Array(ways[0]))
+	if is_fine(who):
+		who.face(it.global_position)
+
+
+## From up the tower they ring at once, and wait until it has gone.
+func watch(who: Node3D) -> void:
+	var body: Variant = who.get_meta("found")
+	if not matters(who, body) or not _is_dangerous(body):
+		return
+	who.pose = "stand"
+	who.face(body.global_position)
+	await _ring(who, body, ATTACKED)
+	while matters(who, body) and _is_dangerous(body):
+		who.face(body.global_position)
+		await who.stay(0.5)
 
 
 ## Only the first of them rings, and they stay on the line for a while.
-func _ring(who: Node3D, body: Variant) -> void:
+func _ring(who: Node3D, body: Variant, says := "") -> void:
 	if not matters(who, body) or body.has_meta("rung"):
 		return
 	body.set_meta("rung", true)
@@ -144,7 +205,7 @@ func _ring(who: Node3D, body: Variant) -> void:
 	if matters(who, body):
 		for service: String in ["ambulance", "police"]:
 			if get_parent().crews.tell(service, body):
-				home.report("emergency_call", {"service": service, "reason": get_parent().crews.HURT, "by": "phone"}.merged(home.nearby(body.global_position)), true)
+				home.report("emergency_call", {"service": service, "reason": says if says else get_parent().crews.HURT, "by": "phone"}.merged(home.nearby(body.global_position)), true)
 		await who.stay(randf_range(6, 12))
 	if is_instance_valid(who):
 		who._body.calling = false
@@ -154,6 +215,10 @@ func _ring(who: Node3D, body: Variant) -> void:
 func wait_with(who: Node3D, body: Variant, left := PATIENCE, help_is := "") -> void:
 	var change := randf_range(6, 14)
 	while matters(who, body) and left > 0.0 and not get_parent().crews.is_near(body.global_position, COMING, help_is):
+		if not who.has_meta("duty") and _is_dangerous(body):  # it has come back
+			await _run_for_it(who)
+			await go_and_see(who, body, false)
+			continue
 		change -= 0.5
 		left -= 0.5
 		if change <= 0.0:

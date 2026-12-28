@@ -9,6 +9,8 @@ const CREEP := 1.1
 const CHARGE := 5.5
 const NOTICES := 11.0  # metres from which somebody is worth going after
 const REACH := 1.15
+const SLIP := 3.2
+const SHY := 12.0  # metres it keeps from whoever has come to help
 
 var _home: Node3D
 var _awake := false
@@ -18,6 +20,7 @@ var _patience := 0.0
 var _body: Node3D
 var _way: PackedVector3Array = []
 var _look_again := 0.0
+var _slips_away := false
 
 
 func _ready() -> void:
@@ -69,7 +72,7 @@ func _physics_process(delta: float) -> void:
 		_awake = false
 		visible = false
 		return
-	if _prey != null and (not is_instance_valid(_prey) or _prey.is_queued_for_deletion() or _home.is_up(_prey)):
+	if _prey != null and (not is_instance_valid(_prey) or _prey.is_queued_for_deletion() or _home.is_up(_prey) or _is_watched(_prey.global_position)):
 		_prey = null
 		_way = []
 	if _prey != null:
@@ -80,9 +83,32 @@ func _physics_process(delta: float) -> void:
 		if _look_again <= 0.0 or _way.is_empty():
 			_look_again = 0.4
 			_go(_prey.global_position)
+	elif _is_watched(global_position):
+		_look_again -= delta
+		if _look_again <= 0.0 and (not _slips_away or _way.is_empty()):
+			_look_again = 1.0
+			_slips_away = true
+			_body.pose = "stand"
+			_go(_out_of_sight())
 	else:
+		_slips_away = _slips_away and not _way.is_empty()
 		_stalk(delta)
-	_move(delta, CHARGE if _prey != null else CREEP)
+	_move(delta, CHARGE if _prey != null else (SLIP if _slips_away else CREEP))
+
+
+## Whether somebody who has come to help is close to a place. They have bright lights, and there are too many of them.
+func _is_watched(at: Vector3) -> bool:
+	return _home.trouble.crews.is_near(at, SHY)
+
+
+## Behind some tree that is well away from all of them.
+func _out_of_sight() -> Vector3:
+	var place := global_position
+	for attempt in 8:
+		place = _among_trees(global_position, 6.0, 24.0)
+		if not _home.trouble.crews.is_near(place, SHY + 3.0):
+			break
+	return place
 
 
 ## It closes in on whoever is about from tree to tree, and stops to watch.
@@ -104,10 +130,10 @@ func _stalk(delta: float) -> void:
 		if not close.is_empty():
 			_prey = close.pick_random()
 		elif _patience < -25.0:  # nobody came close, so it goes looking
-			if targets.is_empty():
-				_home.new_hiker(randi() % _home.woods.trail.size())
-			else:
+			if not targets.is_empty():
 				_prey = targets.pick_random()
+			elif _home.trouble.crews.is_quiet():
+				_home.new_hiker(randi() % _home.woods.trail.size())
 		if _prey != null:
 			_way = []
 			_look_again = 0.0
@@ -128,41 +154,84 @@ func _move(delta: float, speed: float) -> void:
 	_body.walking = 0.0 if _way.is_empty() else speed
 
 
-## Hikers on the trail, and the ranger when not up the tower.
+## Hikers on the trail, and the ranger when not up the tower. Nobody who is with those who have come to help.
 func _targets() -> Array:
 	var all: Array = _home.hikers()
 	if is_instance_valid(_home.scout) and not _home.scout.has_meta("down") and not _home.is_up(_home.scout):
 		all.append(_home.scout)
-	return all
+	return all.filter(func(b: Node3D) -> bool: return not _is_watched(b.global_position))
 
 
 func _strike(prey: Node3D) -> void:
 	prey.set_meta("down", true)
 	prey.obedient = true
 	prey.interrupt()
+	prey.remove_meta("witness")
 	prey._body.walking = 0.0
+	prey._body.calling = false
+	prey._body.searching = false
 	prey._body.fall = randi() % 2
 	prey.pose = "fallen"
 	prey.collision_layer = 0
-	var at := prey.global_position
+	var at: Vector3 = prey._body.global_position  # they may have been stepping aside
 	at.y = _home.ground(at)
+	prey._body.transform = Transform3D.IDENTITY
 	prey.global_position = at
+	var there := _where_they_fall(prey, at)
+	if there.origin != at or there.basis != prey.global_basis:
+		prey.create_tween().tween_property(prey, "global_transform", there, 0.3)
+	at = there.origin
 	if not _home.woods.room_on_bridge(at):  # they lie along the slope
 		var tilt := Vector3(_home.woods.height(at + Vector3.LEFT * 0.6) - _home.woods.height(at + Vector3.RIGHT * 0.6), 1.2,
 			_home.woods.height(at + Vector3.FORWARD * 0.6) - _home.woods.height(at + Vector3.BACK * 0.6)).normalized()
-		prey._body.global_basis = Basis(Quaternion(Vector3.UP, tilt)) * prey.global_basis
+		prey._body.basis = there.basis.inverse() * Basis(Quaternion(Vector3.UP, tilt)) * there.basis
 	for part in prey._body._bones.get_children():
 		if part is MeshInstance3D and part.material_override is ShaderMaterial:
 			part.material_override.set_shader_parameter("torn", 1.0)
 	prey.add_child(_soaked(at))
 	_home.drop_torch(prey)
 	_home.report("scream", {"room": _home.room_at(at)}, true)
+	_home.trouble.witnesses.hear(at)
 	_prey = null
 	_way = []
 	_body.walking = 0.0
 	_body.pose = "kneel"  # for a moment it stays with them
 	_patience = randf_range(40, 80)
 	_wait = randf_range(3, 6)
+
+
+## Where somebody ends up: right there, or thrown clear of whoever lies there already, and of trees, logs and the fire.
+func _where_they_fall(prey: Node3D, at: Vector3) -> Transform3D:
+	var others: Array[Vector3] = []  # where something is (x and z), and how far from it they have to be (as z)
+	for body: Node3D in _home.trouble.down():
+		if body != prey and body.global_position.distance_to(at) < 4.0:
+			for joint: String in ["head", "chest", "hips", "ankle_left", "ankle_right"]:
+				var part: Vector3 = body._body.where(joint)
+				others.append(Vector3(part.x, part.z, 0.62))
+	for trunk: Vector3 in _home.woods.trunks:
+		if Vector2(trunk.x - at.x, trunk.y - at.z).length() < trunk.z + 2.6:
+			others.append(trunk + Vector3(0, 0, 0.25))
+	var head := prey.global_basis.z * (1.0 if prey._body.fall == 0 else -1.0)
+	var on_bridge: bool = _home.woods.room_on_bridge(at) > 0.0
+	var best := Transform3D(prey.global_basis, at)
+	var least := INF
+	for far: float in [0.0, 0.3, 0.6, 0.9, 1.2]:
+		for way in (8 if far else 1):
+			var place := at + Vector3.FORWARD.rotated(Vector3.UP, way * TAU / 8) * far
+			for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.2, -2.2, 2.8]:
+				var bad := 0.0
+				for part: float in [-0.95, -0.5, 0.0, 0.4, 0.75]:  # from their feet to their head
+					var point := place + head.rotated(Vector3.UP, turn) * part
+					if on_bridge and not _home.woods.room_on_bridge(point):
+						bad += 1.0
+					for other in others:
+						bad += maxf(0.0, other.z - Vector2(point.x - other.x, point.z - other.y).length())
+				if bad < least - 0.001:
+					least = bad
+					best = Transform3D(prey.global_basis.rotated(Vector3.UP, turn), Vector3(place.x, _home.ground(place), place.z))
+				if bad == 0.0:
+					return best
+	return best
 
 
 ## The ground around them, which goes up and down like the rest of it, or the planks of the bridge from one side to the other.

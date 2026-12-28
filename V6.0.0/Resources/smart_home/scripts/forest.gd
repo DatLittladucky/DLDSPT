@@ -5,6 +5,7 @@ const Room := preload("res://scripts/room.gd")
 const Camera := preload("res://scripts/security_camera.gd")
 const Woods := preload("res://scripts/woods.gd")
 const Campfire := preload("res://scripts/campfire.gd")
+const Manners := preload("res://scripts/manners.gd")
 
 const PLACE := "Ryburn Woods, near Manchester, UK"
 # tools/woods.py reads the places below, and shapes the land and plants the trees around them. After changing one,
@@ -85,6 +86,9 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	super()
+	var manners := Manners.new()
+	manners.home = self
+	add_child(manners)
 	scout = welcome("person", "Ranger", woods.tower + Vector3(0.6, Woods.DECK, -0.6), {"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false,
 		"beard": true, "shirt": Color("46522f"), "trousers": Color("3a3527"), "extras": {"top": "jacket", "under": Color("2f3338"), "shoes": "leather", "cap": Color("2f3a22")}})
 	scout.pace = 1.15
@@ -230,10 +234,19 @@ func hike(hiker: Node3D, backwards := randf() < 0.5) -> void:
 				way = woods.way_out(hiker.global_position)
 				start = await _join(hiker, way)
 			continue
+		if hiker.has_meta("heard"):
+			await witnesses.listen(hiker)
+			continue
+		if way[start].distance_to(hiker.global_position) > 1.5 and not await hiker.walk_to(way[start]):
+			if witnesses.is_fine(hiker):
+				await hiker.stay(0.5)
+			continue
 		# Every now and then they stop to look at something.
 		var next := way.size() if goes_home else mini(start + randi_range(30, 110), way.size())
-		await hiker.walk_along(PackedVector3Array(way.slice(start, next)))
-		if not witnesses.is_fine(hiker) or hiker.has_meta("found"):
+		if not await hiker.walk_along(PackedVector3Array(way.slice(start, next))):
+			if witnesses.is_fine(hiker):
+				start = next - maxi(1, hiker.points_left)
+				await hiker.stay(0.1)
 			continue
 		start = next
 		if start < way.size() - 30:
@@ -284,6 +297,7 @@ func _patrol() -> void:
 		if not trouble.witnesses.is_fine(scout):
 			return
 		if is_up(scout):
+			await trouble.witnesses.watch(scout)
 			await _climb(false)
 		await trouble.witnesses.help(scout)
 		if _on_duty():
