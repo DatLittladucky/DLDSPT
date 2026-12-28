@@ -7,7 +7,9 @@ const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const LENS := preload("res://shaders/security_camera.gdshader")
 const INFRARED := preload("res://shaders/infrared_sky.gdshader")
-const PICTURE := Vector2i(640, 360)
+const PICTURE := Vector2i(960, 540)
+## The size of a look that is only to judge the light by.
+const PREVIEW := Vector2i(240, 135)
 const WIDE_ANGLE := 66.0
 const PAN_LIMIT := 170.0
 const TILT_LOW := -85.0
@@ -30,7 +32,7 @@ const DIM := 0.36
 const LONGEST_AT_NIGHT := 4.5
 const DIM_AT_NIGHT := 0.31
 ## Moments before the picture, in seconds, that a moving body still leaves on it.
-const SHUTTER := [0.045, 0.022, 0.0]
+const SHUTTER := [0.03, 0.0]
 
 var cheap := false
 var shadow_size := 4096
@@ -58,6 +60,7 @@ var _night: Environment
 var _filter: ColorRect
 var _caption: Label
 var _busy := false
+var _was_night := false  # how the last picture that chose for itself came out
 var _exposure := 1.0
 var _right := {false: 1.0, true: 1.0}  # the exposure that was right last time, without and with night vision
 var _seed := 0.0
@@ -88,7 +91,7 @@ func _build_body() -> void:
 func _build_eye() -> void:
 	_screen = SubViewport.new()
 	_screen.size = PICTURE
-	_screen.msaa_3d = Viewport.MSAA_4X
+	_screen.msaa_3d = Viewport.MSAA_2X
 	add_to_group("cheapable")
 	_screen.positional_shadow_atlas_size = 0
 	_screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -123,19 +126,20 @@ func _build_eye() -> void:
 	_filter.material.shader = LENS
 	paper.add_child(_filter)
 	_caption = Label.new()
-	_caption.position = Vector2(8, 4)
-	_caption.add_theme_font_size_override("font_size", 15)
+	_caption.position = Vector2(12, 6)
+	_caption.add_theme_font_size_override("font_size", 22)
 	_caption.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
 	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_caption.add_theme_constant_override("outline_size", 5)
+	_caption.add_theme_constant_override("outline_size", 7)
 	paper.add_child(_caption)
 
 
-## For slow computers: the same size of picture, with rougher edges and shadows.
+## For slow computers: the same size of picture, with rougher edges and shadows. Smoothing the edges costs as much as
+## all the rest of an outdoor picture, and at this size the lens hides most of them anyway.
 func set_cheap(on: bool) -> void:
 	cheap = on
 	shadow_size = 1024 if on else 4096
-	_screen.msaa_3d = Viewport.MSAA_2X if on else Viewport.MSAA_4X
+	_screen.msaa_3d = Viewport.MSAA_DISABLED if on else Viewport.MSAA_2X
 
 
 func status() -> Dictionary:
@@ -201,15 +205,15 @@ func cast(seconds: float) -> Color:
 	return Color(1.0 + warm, 1.0 + 0.012 * sin(seconds / 500.0 + own % 11), 1.0 - warm)
 
 
+## The average of two pictures. Byte by byte in a script takes as long as drawing one of them, so they are laid out as the
+## two rows of a very wide image, which the engine then squashes into one.
 func blend(images: Array[Image]) -> Image:
-	var all := images.map(func(i: Image) -> PackedByteArray: return i.get_data())
-	var mixed: PackedByteArray = all[0].duplicate()
-	for at in mixed.size():
-		var sum := 0
-		for data: PackedByteArray in all:
-			sum += data[at]
-		mixed[at] = sum / all.size()
-	return Image.create_from_data(images[0].get_width(), images[0].get_height(), false, images[0].get_format(), mixed)
+	var rows := images[0].get_data()
+	var bytes := rows.size()
+	rows.append_array(images[1].get_data())
+	var both := Image.create_from_data(bytes, 2, false, Image.FORMAT_L8, rows)
+	both.resize(bytes, 1, Image.INTERPOLATE_BILINEAR)
+	return Image.create_from_data(images[0].get_width(), images[0].get_height(), false, images[0].get_format(), both.get_data())
 
 
 ## Expose as long as the shutter is open, with whoever moves a little further back each time.
@@ -243,11 +247,20 @@ func snapshot(mode: String) -> Dictionary:
 	_seed = randf() * 100.0
 	var night := mode == "on"
 	_exposure = _right[night]
-	var image: Image = await _expose(night, _exposure)
-	if mode == "auto" and is_too_dark(_mean_light(image), _exposure):
-		night = true
+	var image: Image
+	# After a night picture it is likely still night, so a small look by day is enough to make sure.
+	if mode == "auto" and _was_night:
+		_resize(PREVIEW)
+		night = is_too_dark(_mean_light(await _expose(false, _right[false])), _right[false])
+		_resize(PICTURE)
 		_exposure = _right[night]
-		image = await _expose(night, _exposure)
+	image = await _expose(night, _exposure)
+	if mode == "auto":
+		if not night and is_too_dark(_mean_light(image), _exposure):
+			night = true
+			_exposure = _right[night]
+			image = await _expose(night, _exposure)
+		_was_night = night
 	image = await _settle(image, night)
 	var moving := movers()
 	if moving:
@@ -272,16 +285,25 @@ static func is_too_dark(mean: float, exposure: float) -> bool:
 	return mean / pow(exposure, 0.4545) < TOO_DARK
 
 
-## Take it again until the light is right. The next picture starts from there, so most of them take one go.
+## Look again until the light is right, then take it. The next picture starts from there, so most of them take one go.
 func _settle(image: Image, night: bool) -> Image:
+	var first := _exposure
+	var look := image
 	for attempt in 6:
-		var better := next_exposure(_mean_light(image), _highlights(image), _exposure, night)
+		var better := next_exposure(_mean_light(look), _highlights(look), _exposure, night)
 		if absf(better / _exposure - 1.0) < 0.06:
 			break
 		_exposure = better
-		image = await _expose(night, better)
+		_resize(PREVIEW)
+		look = await _expose(night, better)
+	_resize(PICTURE)
 	_right[night] = _exposure
-	return image
+	return image if _exposure == first else await _expose(night, _exposure)
+
+
+func _resize(size: Vector2i) -> void:
+	_screen.size = size
+	_filter.size = size
 
 
 func _aim_eye() -> void:

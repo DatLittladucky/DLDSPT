@@ -43,11 +43,60 @@ func test_pictures_of_movement_are_squeezed_harder() -> void:
 
 func test_blur_is_the_average_of_the_exposures() -> void:
 	var images: Array[Image] = []
-	for tone: float in [0.0, 0.0, 0.6]:
-		var image := Image.create(4, 4, false, Image.FORMAT_RGB8)
-		image.fill(Color(tone, tone, tone))
+	for tone: float in [0.2, 0.6]:
+		var image := Image.create(960, 540, false, Image.FORMAT_RGB8)
+		image.fill(Color(tone, tone * 0.5, 0.0))
+		image.set_pixel(959, 539, Color(tone, tone, tone))
 		images.append(image)
-	check(absf(home.camera("hall").blend(images).get_pixel(2, 2).r - 0.2) < 0.01, "blend")
+	var camera: Node = home.camera("hall")
+	var started := Time.get_ticks_usec()
+	var mixed: Image = camera.blend(images)
+	var took := (Time.get_ticks_usec() - started) / 1000.0
+	equal(mixed.get_size(), Vector2i(960, 540), "size")
+	for at: Array in [[Vector2i(2, 2), Color(0.4, 0.2, 0.0)], [Vector2i(959, 539), Color(0.4, 0.4, 0.4)]]:
+		var got := mixed.get_pixelv(at[0])
+		check(absf(got.r - at[1].r) < 0.01 and absf(got.g - at[1].g) < 0.01 and absf(got.b - at[1].b) < 0.01, "blend at %s: %s" % [at[0], got])
+	check(took < 40.0, "mixing them took %.0f ms" % took)
+
+
+## A camera that only notes how big each look was, at a scene of a given brightness.
+class Metered:
+	extends "res://scripts/security_camera.gd"
+	var light := 0.3
+	var looks: Array[Vector2i] = []
+
+	func _expose(night: bool, exposure: float) -> Image:
+		looks.append(_screen.size)
+		await get_tree().process_frame
+		var tone := pow(minf((0.25 if night else light) * exposure, 1.0), 0.4545)
+		var image := Image.create(64, 36, false, Image.FORMAT_RGB8)
+		image.fill(Color(tone, tone, tone))
+		return image
+
+	func full() -> int:
+		return looks.count(PICTURE)
+
+
+func test_the_light_is_judged_on_small_looks_and_only_the_picture_is_full_size() -> void:
+	var camera := Metered.new()
+	camera.id = "metered"
+	home.add_child(camera)
+	camera.light = 0.04  # dim, so the shutter has to be found
+	await camera.snapshot("auto")
+	check(camera.full() <= 2, "%d full-size looks by day: %s" % [camera.full(), camera.looks])
+	check(camera.looks.size() > camera.full(), "no small looks: %s" % [camera.looks])
+	equal(camera.looks[-1], camera.PICTURE, "the picture itself")
+	camera.light = 0.0005  # night
+	await camera.snapshot("auto")
+	camera.looks.clear()
+	var shot: Dictionary = await camera.snapshot("auto")
+	check(shot.night_vision, "infrared")
+	equal(camera.full(), 1, "full-size looks for another picture in the dark: %s" % [camera.looks])
+	camera.light = 0.3  # morning
+	shot = await camera.snapshot("auto")
+	check(not shot.night_vision, "day again")
+	equal(camera.looks[-1], camera.PICTURE, "the picture itself")
+	camera.free()
 
 
 ## A scene with so much light on it, on average and where it is brightest, as the sensor shows it.

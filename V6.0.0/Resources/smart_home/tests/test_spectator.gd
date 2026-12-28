@@ -357,11 +357,11 @@ func test_low_graphics_takes_camera_pictures_more_cheaply() -> void:
 	var camera: Node = home.camera("porch")
 	var screen: SubViewport = camera.get("_screen")
 	spectator.set_quality("low", false)
-	equal(screen.msaa_3d, Viewport.MSAA_2X, "camera smoothing")
+	equal(screen.msaa_3d, Viewport.MSAA_DISABLED, "camera smoothing")
 	equal(camera.get("shadow_size"), 1024, "camera shadows")
-	equal(screen.size, Vector2i(640, 360), "the picture is as big as ever")
+	equal(screen.size, Vector2i(960, 540), "the picture is as big as ever")
 	spectator.set_quality("high", false)
-	equal(screen.msaa_3d, Viewport.MSAA_4X, "smoothing back")
+	equal(screen.msaa_3d, Viewport.MSAA_2X, "smoothing back")
 	equal(camera.get("shadow_size"), 4096, "shadows back")
 
 

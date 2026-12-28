@@ -17,9 +17,9 @@ const Dirt := preload("res://scripts/dirt.gd")
 const Living := preload("res://scripts/living.gd")
 const Loose := preload("res://scripts/loose.gd")
 ## Low, as if a cheap chip had to squeeze it through a weak signal.
-const JPEG_QUALITY := 0.35
+const JPEG_QUALITY := 0.6
 ## A camera has no more bandwidth for a picture with movement in it, so it gets blockier.
-const MOVING_JPEG_QUALITY := 0.18
+const MOVING_JPEG_QUALITY := 0.42
 const PATIENCE := 50.0
 const SAVE_EVERY := 5.0
 
