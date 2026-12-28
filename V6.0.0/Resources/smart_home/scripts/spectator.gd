@@ -30,7 +30,19 @@ var _pace := 1.0
 var _drift := Vector3.ZERO
 
 
+## Names of "graphics cards" that are really the processor doing the drawing.
+const SOFTWARE := ["llvmpipe", "softpipe", "swiftshader", "software", "basic render"]
+
+
+func draws_in_software(adapter: String) -> bool:
+	return SOFTWARE.any(func(name_part: String) -> bool: return adapter.to_lower().contains(name_part))
+
+
 func _ready() -> void:
+	if draws_in_software(RenderingServer.get_video_adapter_name()):
+		# The window alone would take seconds a frame. Camera pictures are not affected.
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		get_viewport().positional_shadow_atlas_size = 0
 	home = get_parent()
 	eye = Camera3D.new()
 	eye.fov = 70.0

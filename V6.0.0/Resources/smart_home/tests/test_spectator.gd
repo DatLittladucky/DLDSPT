@@ -301,3 +301,10 @@ func test_shows_whether_claude_is_there() -> void:
 	var words: String = spectator.panel.connection_text()
 	home.link.connection_changed.emit(true)
 	check(spectator.panel.connection_text() != words, "it should say so when Claude connects")
+
+
+func test_window_goes_easy_on_a_machine_without_a_graphics_card() -> void:
+	for adapter: String in ["llvmpipe (LLVM 15.0.7, 256 bits)", "SwiftShader Device", "Microsoft Basic Render Driver"]:
+		check(spectator.draws_in_software(adapter), "%s is software" % adapter)
+	for adapter: String in ["NVIDIA GeForce RTX 3060", "Intel(R) UHD Graphics 620", "AMD Radeon RX 6600", "Apple M2"]:
+		check(not spectator.draws_in_software(adapter), "%s is a graphics card" % adapter)
