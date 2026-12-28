@@ -22,7 +22,7 @@ const GLARE := 0.04
 const WHITE := 216
 const DARKEST_EXPOSURE := 0.1
 ## Moments before the picture, in seconds, that a moving body still leaves on it.
-const SHUTTER := [0.1, 0.05, 0.0]
+const SHUTTER := [0.045, 0.022, 0.0]
 
 @export var id := ""
 ## Degrees to the right of straight ahead.
@@ -175,7 +175,7 @@ func movers() -> Array:
 ## The tint of a cheap sensor's white balance: every camera is off in its own way, and it wanders.
 func cast(seconds: float) -> Color:
 	var own := hash(id)
-	var warm := (own % 97 / 96.0 - 0.5) * 0.08 + 0.025 * sin(seconds / (700.0 + own % 300) + own % 7) + 0.008 * sin(seconds / 190.0 + own % 5)
+	var warm := (own % 97 / 96.0 - 0.5) * 0.04 + 0.015 * sin(seconds / (700.0 + own % 300) + own % 7) + 0.005 * sin(seconds / 190.0 + own % 5)
 	return Color(1.0 + warm, 1.0 + 0.012 * sin(seconds / 500.0 + own % 11), 1.0 - warm)
 
 

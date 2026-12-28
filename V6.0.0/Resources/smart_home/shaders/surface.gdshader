@@ -41,6 +41,8 @@ void fragment() {
 		float weave = noise3(spot * 60.0);
 		float crumple = noise3(spot * 7.0 + 3.0);
 		color *= mix(0.8, 1.12, crumple) * mix(1.0, mix(0.85, 1.12, weave), seen(pixel * 60.0));
+		float fold = noise3(spot * vec3(9.0, 26.0, 9.0) + noise3(spot * 5.0) * 3.0);  // creases that run round
+		color *= mix(0.86, 1.08, smoothstep(0.2, 0.8, fold));
 		lean = (vec3(noise3(spot * 11.0), noise3(spot * 11.0 + 40.0), noise3(spot * 11.0 + 80.0)) - 0.5) * 0.55;
 		color += 0.09 * color * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 		ROUGHNESS = 1.0;

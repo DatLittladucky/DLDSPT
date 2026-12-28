@@ -43,7 +43,7 @@ void fragment() {
 		float v = pow(clamp(dot(c, vec3(0.36, 0.34, 0.3)) * 1.35, 0.0, 1.0), 0.85) * mix(1.1, 0.3, edge);
 		c = (0.035 + v * 0.95 + speckle * 0.17) * vec3(0.96, 1.0, 0.97);
 	} else {
-		c = mix(vec3(light), c, 0.37);
+		c = mix(vec3(light), c, 0.33);
 		c = min(c * 1.06, 1.0) * vec3(0.86, 0.87, 0.82) + vec3(0.055, 0.06, 0.06);
 		c += speckle * mix(0.05, 0.2, dark) + grain3(floor(FRAGCOORD.xy / 6.0)) * mix(0.015, 0.06, dark);
 		c *= mix(1.0, 0.68, edge);

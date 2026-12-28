@@ -41,7 +41,7 @@ func _ball(on: Node3D, radius: float, at: Vector3, color: Color, made_of: float,
 
 
 # ---------- people ----------
-## look: skin, hair, shirt, trousers, and optionally long_hair, long_sleeves, beard, cap or hood.
+## look: skin, hair, shirt, trousers, and optionally long_hair, long_sleeves, beard, cap, hood, shorts or uniform.
 func build_person(look: Dictionary) -> void:
 	_stand_height = 0.92
 	var skin: Color = look.skin
@@ -64,7 +64,8 @@ func build_person(look: Dictionary) -> void:
 	for side: float in [-1.0, 1.0]:
 		var tag := "left" if side < 0.0 else "right"
 		_arm(_joint(trunk, "shoulder_" + tag, Vector3(side * shoulder, 0.472, 0.008), Vector3(0, 0, side * 0.11)), tag, side, look)
-		_leg(_joint(hips, "hip_" + tag, Vector3(side * 0.088, 0, 0.012), Vector3(0, -side * 0.08, side * 0.02)), tag, trousers, look.get("shoes", Color("3b3735")))
+		_leg(_joint(hips, "hip_" + tag, Vector3(side * 0.088, 0, 0.012), Vector3(0, -side * 0.08, side * 0.02)), tag, trousers, look)
+	_dress(hips, trunk, look)
 	_weld_limbs()
 
 
@@ -124,11 +125,33 @@ func _arm(arm: Node3D, tag: String, side: float, look: Dictionary) -> void:
 	thumb.rotation = Vector3(0.45, 0, -side * 0.15)
 
 
-func _leg(leg: Node3D, tag: String, trousers: Color, shoes: Color) -> void:
+## The small things that make clothes read as clothes: a belt, and for a uniform a collar, placket and pocket.
+func _dress(hips: Node3D, trunk: Node3D, look: Dictionary) -> void:
+	var leather := Shapes.finish(Color("241d18"), Shapes.GLOSS)
+	_loft(hips, [[0.085, 0.155, 0.113, 0, 0.006, 2.4], [0.125, 0.146, 0.106, 0, 0.003, 2.4]], Color("241d18"), Shapes.PAINT)
+	Shapes.box(hips, Vector3(0.045, 0.035, 0.012), Vector3(0, 0.105, -0.108), Shapes.finish(Color("9a9486"), Shapes.METAL))
+	if not look.get("uniform", false):
+		return
+	var shirt: Color = look.shirt
+	var dark := Shapes.finish(shirt.darkened(0.35), Shapes.CLOTH)
+	Shapes.box(trunk, Vector3(0.016, 0.36, 0.008), Vector3(0, 0.31, -0.126), dark).rotation.x = -0.04
+	Shapes.box(trunk, Vector3(0.062, 0.058, 0.008), Vector3(0.078, 0.39, -0.12), dark).rotation.x = -0.1
+	Shapes.box(trunk, Vector3(0.05, 0.022, 0.012), Vector3(-0.072, 0.41, -0.122), Shapes.finish(Color("d9d4c4"), Shapes.PAINT)).rotation.x = -0.1  # name badge
+	for side: float in [-1.0, 1.0]:
+		var flap := Shapes.box(trunk, Vector3(0.07, 0.012, 0.045), Vector3(side * 0.045, 0.562, -0.055), dark, 0.004)
+		flap.rotation = Vector3(0.5, side * 0.5, side * 0.3)
+
+
+func _leg(leg: Node3D, tag: String, trousers: Color, look: Dictionary) -> void:
 	_loft(leg, [[-0.44, 0.058, 0.062, 0, 0.002], [-0.32, 0.066, 0.073, 0, 0.004], [-0.17, 0.079, 0.089, 0, 0.004], [-0.05, 0.088, 0.1, 0, 0.002], [0.03, 0.08, 0.095, 0, 0]], trousers, Shapes.CLOTH)
 	var knee := _joint(leg, "knee_" + tag, Vector3(0, -0.43, 0))
-	_loft(knee, [[-0.435, 0.058, 0.066, 0, 0.0], [-0.4, 0.056, 0.063, 0, 0.004], [-0.27, 0.056, 0.062, 0, 0.01], [-0.14, 0.059, 0.067, 0, 0.011], [-0.03, 0.057, 0.061, 0, 0.002], [0.03, 0.05, 0.053]], trousers, Shapes.CLOTH)
-	Clutter.shoe(knee, Transform3D(Basis.IDENTITY, Vector3(0, -0.49, -0.045)), shoes)
+	if look.get("shorts", false):
+		_loft(knee, [[-0.06, 0.066, 0.07, 0, 0.0], [0.0, 0.062, 0.066], [0.03, 0.05, 0.053]], trousers, Shapes.CLOTH)
+		_loft(knee, [[-0.4, 0.034, 0.038, 0, 0.004], [-0.27, 0.044, 0.05, 0, 0.012], [-0.14, 0.052, 0.06, 0, 0.012], [-0.03, 0.047, 0.05, 0, 0.0]], look.skin, Shapes.SKIN)
+		_loft(knee, [[-0.445, 0.042, 0.047], [-0.34, 0.043, 0.048, 0, 0.008]], Color("c9c6bd"), Shapes.CLOTH)  # socks
+	else:
+		_loft(knee, [[-0.435, 0.058, 0.066, 0, 0.0], [-0.4, 0.056, 0.063, 0, 0.004], [-0.27, 0.056, 0.062, 0, 0.01], [-0.14, 0.059, 0.067, 0, 0.011], [-0.03, 0.057, 0.061, 0, 0.002], [0.03, 0.05, 0.053]], trousers, Shapes.CLOTH)
+	Clutter.shoe(knee, Transform3D(Basis.IDENTITY, Vector3(0, -0.49, -0.045)), look.get("shoes", Color("3b3735")))
 
 
 # ---------- pets ----------

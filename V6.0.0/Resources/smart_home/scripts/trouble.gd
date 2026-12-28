@@ -97,7 +97,7 @@ func _visitor(title: String, from: Vector3, looks: Dictionary) -> Node3D:
 
 ## Someone brings a parcel, rings, waits a moment and leaves.
 func _delivery() -> void:
-	var courier := _visitor("Courier", STREET, {"shirt": Color("7a4a20"), "trousers": Color("4d3a28"), "extras": {"cap": Color("7a4a20")}})
+	var courier := _visitor("Courier", STREET, {"shirt": Color("7a5530"), "trousers": Color("3f3426"), "long_sleeves": false, "extras": {"cap": Color("5e4024"), "shorts": true, "uniform": true}})
 	courier.carry(home.drop("parcel", STREET))
 	var bell: Node3D = home.doorbell()
 	if await courier.walk_to(bell.to_global(Vector3(0, 0, 0.6))):
