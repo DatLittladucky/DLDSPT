@@ -23,6 +23,9 @@ On the same computer as Claude Code you need:
    Leave the window open.
 5. Try `/cns status`, `/cns clean the living room` or `/cns who's at the door?`
 
+If Claude Code says `/cns` isn't a command, use its full name, `/central-nervous-system:cns`. If that is
+missing too, check `/plugin` to see that it installed, and restart Claude Code.
+
 If Claude Code runs inside a copy of this repository, it can read the house's code. Start it
 from another folder if it should only know what the tools show it.
 
