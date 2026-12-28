@@ -37,8 +37,12 @@ void fragment() {
 		bool facing_front = side.z > 0.0;
 		color = facing_front ? front : back;
 		if (facing_front ? front_outdoors : back_outdoors) {
-			// Stucco, streaked by summer rain.
-			color *= mix(1.0, mix(0.86, 1.1, noise(at * 30.0)), seen(pixel * 30.0));
+			// Red brick, whatever the inside is painted, darkened by years of rain.
+			float course = height / 0.075;
+			float along = at.x / 0.225 + 0.5 * mod(floor(course), 2.0);
+			float mortar = max(step(fract(course), 0.14), step(fract(along), 0.06));
+			color = vec3(0.27, 0.09, 0.055) * mix(1.0, mix(0.7, 1.3, noise(floor(vec2(along, course)) * 7.3)), seen(pixel * 9.0));
+			color = mix(color, vec3(0.3, 0.26, 0.21), mortar * seen(pixel * 13.0));
 			color *= mix(0.9, 1.05, noise(vec2(at.x * 1.3, height * 0.7)));
 			color *= 1.0 - 0.08 * smoothstep(0.6, 0.85, noise(vec2(at.x * 6.0, height * 0.5)));
 			color *= mix(0.72, 1.0, smoothstep(0.0, 0.7, height + 0.25 * noise(at * 3.0)));  // splashed by rain

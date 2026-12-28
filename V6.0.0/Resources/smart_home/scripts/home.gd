@@ -358,9 +358,9 @@ func _get_home_status(args: Dictionary) -> Dictionary:
 		return _refuse(wrong)
 	var status := {"time": time_text(), "mains_power": mains}
 	if outdoors:
-		status.location = outdoors.Jacksonville.NAME
+		status.location = outdoors.Manchester.NAME
 		var sun: Array = outdoors.sunrise_and_sunset()
-		status.outdoors = {"weather": outdoors.weather, "temperature_f": roundf(outdoors.temperature()), "sunrise": sun[0], "sunset": sun[1]}
+		status.outdoors = {"weather": outdoors.weather, "temperature_c": roundf(outdoors.temperature()), "sunrise": sun[0], "sunset": sun[1]}
 	if thermostat():
 		status.thermostat = thermostat().status()
 	for kind: String in ["lights", "doors", "cameras", "feeders", "roombas", "motion_sensors", "smoke_alarms"]:
@@ -419,13 +419,13 @@ func _set_lock(args: Dictionary) -> Dictionary:
 
 
 func _set_thermostat(args: Dictionary) -> Dictionary:
-	var wrong := _check(args, {"target_f": [50, 85], "mode": ["heat", "cool", "auto", "off"]}, [])
+	var wrong := _check(args, {"target_c": [10, 30], "mode": ["heat", "cool", "auto", "off"]}, [])
 	if wrong:
 		return _refuse(wrong)
 	if thermostat() == null:
 		return _refuse("There is no thermostat.")
 	untouched = false
-	var problem: String = thermostat().adjust(args.get("target_f"), args.get("mode"), Device.BY_APP)
+	var problem: String = thermostat().adjust(args.get("target_c"), args.get("mode"), Device.BY_APP)
 	return _refuse(problem) if problem else _done(thermostat().status())
 
 

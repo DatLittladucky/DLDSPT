@@ -31,8 +31,8 @@ CALLS = [
      {"action": "set_light", "room": "office", "light": "desk", "color_temp_k": 4000}),
     ("set_door", {"door": "back", "open": True}, {"action": "set_door", "door": "back", "open": True}),
     ("set_lock", {"door": "front", "locked": True}, {"action": "set_lock", "door": "front", "locked": True}),
-    ("set_thermostat", {"target_f": 70.5, "mode": "auto"},
-     {"action": "set_thermostat", "target_f": 70.5, "mode": "auto"}),
+    ("set_thermostat", {"target_c": 21.5, "mode": "auto"},
+     {"action": "set_thermostat", "target_c": 21.5, "mode": "auto"}),
     ("feed_pets", {"feeder": "kitchen", "portions": 2}, {"action": "feed_pets", "feeder": "kitchen", "portions": 2}),
     ("roomba_clean", {"roomba": "rosie", "room": "kitchen"},
      {"action": "roomba_clean", "roomba": "rosie", "room": "kitchen"}),
@@ -79,7 +79,7 @@ class ToolsTest(unittest.IsolatedAsyncioTestCase):
     async def test_silly_values_never_reach_the_house(self):
         await self.join()
         for tool, args in [("set_light", {"room": "kitchen", "brightness": 101}),
-                           ("set_thermostat", {"target_f": 200}), ("set_thermostat", {"mode": "boil"}),
+                           ("set_thermostat", {"target_c": 200}), ("set_thermostat", {"mode": "boil"}),
                            ("feed_pets", {"feeder": "kitchen", "portions": 50}),
                            ("move_camera", {"camera": "hall", "zoom": 40}),
                            ("roomba_wait", {"roomba": "rosie", "seconds": 3600}),

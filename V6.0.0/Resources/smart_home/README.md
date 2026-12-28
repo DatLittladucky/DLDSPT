@@ -16,7 +16,7 @@ Open it from the DLDSPT V6 menu, or open this folder in Godot 4.5 or newer and p
 | Remove a person, pet or thing | Point at it and press Delete |
 | Hide the panels | Tab |
 
-The panels set the time and speed, pick the weather (**Local weather** goes back to what Florida
+The panels set the time and speed, pick the weather (**Local weather** goes back to what Manchester
 would do), add people, pets and things, make something happen (a delivery, a burglar, smoke, a
 power cut, mess) and show each command Claude sends and what came back.
 

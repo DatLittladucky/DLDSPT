@@ -132,7 +132,7 @@ func test_house_comes_back_the_way_it_was_left() -> void:
 	await ask("set_light", {"room": "office", "light": "desk", "power": true, "brightness": 35.0, "color_temp_k": 5000.0})
 	check(not home.untouched, "a command counts as touching it")
 	await ask("set_lock", {"door": "front", "locked": true})
-	await ask("set_thermostat", {"target_f": 64.0, "mode": "auto"})
+	await ask("set_thermostat", {"target_c": 18.0, "mode": "auto"})
 	await ask("feed_pets", {"feeder": "kitchen", "portions": 1.0})
 	await ask("move_camera", {"camera": "porch", "pan": 25.0, "night_vision": "on"})
 	home.furniture("DeskChair").global_position = Vector3(12.5, 0, 2.0)

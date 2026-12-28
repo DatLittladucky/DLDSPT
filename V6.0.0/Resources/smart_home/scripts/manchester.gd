@@ -2,25 +2,25 @@ extends RefCounted
 ## Where the house is, and what that means for its clock, sun and weather.
 ## Times are local, written as if local time were UTC, unless a function says otherwise.
 
-const NAME := "Jacksonville, FL"
-const LATITUDE := 30.33
-const LONGITUDE := -81.66
-## Usual highs and lows by month, in degrees Fahrenheit.
-const HIGHS := [65, 69, 74, 80, 86, 90, 92, 91, 88, 81, 73, 67]
-const LOWS := [43, 46, 51, 57, 65, 71, 74, 74, 71, 62, 51, 45]
+const NAME := "Manchester, UK"
+const LATITUDE := 53.48
+const LONGITUDE := -2.24
+## Usual highs and lows by month, in degrees Celsius.
+const HIGHS := [7, 8, 10, 13, 16, 19, 21, 20, 18, 14, 10, 8]
+const LOWS := [2, 2, 3, 5, 8, 11, 13, 13, 11, 8, 5, 3]
 
 
-## Eastern time, with daylight saving from the second Sunday in March to the first in November.
+## UK time, with summer time from the last Sunday in March to the last in October, changing at 01:00 UTC.
 static func hours_from_utc(utc: float) -> int:
 	var year: int = Time.get_datetime_dict_from_unix_time(int(utc)).year
-	var summer := utc >= _sunday(year, 3, 2) + 7 * 3600 and utc < _sunday(year, 11, 1) + 6 * 3600
-	return -4 if summer else -5
+	var summer := utc >= _last_sunday(year, 3) + 3600 and utc < _last_sunday(year, 10) + 3600
+	return 1 if summer else 0
 
 
-static func _sunday(year: int, month: int, which: int) -> float:
-	var first := Time.get_unix_time_from_datetime_dict({"year": year, "month": month, "day": 1, "hour": 0, "minute": 0, "second": 0})
-	var weekday: int = Time.get_datetime_dict_from_unix_time(first).weekday  # 0 is Sunday
-	return first + ((7 - weekday) % 7 + 7 * (which - 1)) * 86400.0
+## Of a month with 31 days.
+static func _last_sunday(year: int, month: int) -> float:
+	var last := Time.get_unix_time_from_datetime_dict({"year": year, "month": month, "day": 31, "hour": 0, "minute": 0, "second": 0})
+	return last - Time.get_datetime_dict_from_unix_time(last).weekday * 86400.0
 
 
 ## Declination in radians and the equation of time in minutes (NOAA's formulas).
@@ -34,7 +34,7 @@ static func _solar(utc: float) -> Vector2:
 
 
 static func _utc(local: float) -> float:
-	return local - hours_from_utc(local + 5 * 3600.0) * 3600.0
+	return local - hours_from_utc(local) * 3600.0
 
 
 ## The direction of the sun: +X is east, +Y up and +Z south.
@@ -81,14 +81,15 @@ static func temperature(local: float) -> float:
 	return lerpf(low, high, warmth)
 
 
-## How likely each kind of weather is. Summer afternoons bring thunderstorms, winter mornings fog. It never snows.
+## How likely each kind of weather is. Mostly grey and drizzling, fog on winter mornings, now and then a little snow.
 static func odds(local: float) -> Dictionary:
 	var month: int = Time.get_datetime_dict_from_unix_time(int(local)).month
 	var hour := fposmod(local, 86400.0) / 3600.0
-	var summer := month >= 6 and month <= 9
-	var odds := {"clear": 55.0, "cloudy": 30.0, "rain": 8.0, "storm": 1.0}
-	if summer and hour >= 13.0 and hour < 20.0:
-		odds = {"clear": 30.0, "cloudy": 30.0, "rain": 15.0, "storm": 25.0}
-	if (month >= 11 or month <= 3) and hour >= 3.0 and hour < 9.0:
-		odds.fog = 15.0
+	var odds := {"clear": 20.0, "cloudy": 48.0, "rain": 30.0, "storm": 1.0}
+	if month >= 4 and month <= 9:
+		odds = {"clear": 28.0, "cloudy": 45.0, "rain": 24.0, "storm": 2.0}
+	if month == 12 or month <= 2:
+		odds.snow = 3.0
+	if (month >= 10 or month <= 3) and hour >= 3.0 and hour < 9.0:
+		odds.fog = 12.0
 	return odds

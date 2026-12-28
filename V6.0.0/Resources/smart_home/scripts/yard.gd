@@ -69,88 +69,35 @@ func _limb(from: Vector3, to: Vector3, thick: float, thin: float, bend := Vector
 	Shapes.loft(self, rings, Vector3.ZERO, Shapes.finish(Color("5b4c3d"), Shapes.BARK), 9, 2)
 
 
-## A live oak: short, far wider than it is tall, and hung with Spanish moss.
+## An oak: short and broad.
 func _build_oak() -> void:
 	size = Vector3(0.6, 3.0, 0.6)
 	var variant := absi(hash(String(name))) % 3
 	_dice.seed = variant * 77 + 5
-	var clumps := _grow(Vector3.ZERO, 5.2, 2.6, 80, 0.75)
-	_leaves(clumps, _main(LEAVES), 0.5, variant)
-	_moss(clumps, 55)
+	_leaves(_grow(Vector3.ZERO, 5.2, 2.4, 80, 0.75), _main(LEAVES), 0.45, variant)
 
 
-## A sabal palm, the state tree.
-func _build_palm() -> void:
+## A silver birch: thin, pale and a bit see-through.
+func _build_birch() -> void:
 	size = Vector3(0.4, 3.0, 0.4)
-	var tall := _dice.randf_range(3.8, 5.6)
-	var lean := Vector3(_dice.randf_range(-0.25, 0.25), 0, _dice.randf_range(-0.25, 0.25))
-	var rings := [[-0.1, 0.24, 0.24]]
-	for i in int(tall / 0.22):
-		var far := i * 0.22 / tall
-		var wide := 0.17 if i % 2 == 0 else 0.145
-		rings.append([i * 0.22 + 0.1, wide, wide, lean.x * far * far, lean.z * far * far])
-	rings.append([tall + 0.15, 0.22, 0.22, lean.x, lean.z])
-	Shapes.loft(self, rings, Vector3.ZERO, Shapes.finish(Color("6e6252"), Shapes.BARK), 9, 1)
-	var top := lean + Vector3(0, tall + 0.1, 0)
-	_fronds(top, 24, -0.35, 1.3, 0.55, 1.0, Color("4f6b33"))
-	_fronds(top - Vector3(0, 0.25, 0), 7, -1.2, -0.7, 0.4, 0.8, Color("8a7248"))  # dead ones
+	var tall := _dice.randf_range(4.2, 5.8)
+	var bark := Shapes.finish(Color("c9c6bb"), Shapes.BARK)
+	Shapes.loft(self, [[-0.1, 0.13, 0.13], [tall * 0.5, 0.08, 0.08, 0.06, 0.0], [tall, 0.02, 0.02, 0.02, 0.05]], Vector3.ZERO, bark, 9, 3)
+	var clumps := []
+	for i in 9:
+		var y := tall * (0.45 + i * 0.065)
+		var turn := i * 2.4
+		var at := Vector3(cos(turn) * 0.55, y, sin(turn) * 0.55) * Vector3(1.0 - i * 0.07, 1.0, 1.0 - i * 0.07)
+		_limb(Vector3(0.04, y - 0.35, 0), at, 0.035, 0.01)
+		clumps.append([at, Vector3(0.55, 0.4, 0.55), 55])
+	_leaves(clumps, _main(Color("5b6b34")), 0.2, String(name))
 
 
-## Saw palmetto, which comes up wherever it likes.
-func _build_palmetto() -> void:
+## A bush that has been left to it.
+func _build_bush() -> void:
 	in_the_way = false
 	size = Vector3(1.0, 0.8, 1.0)
-	_fronds(Vector3(0, 0.05, 0), 11, 0.35, 1.25, 0.35, 0.55, Color("5a7440"))
-
-
-## Fan leaves on stalks, all round one point. `low` and `high` are how steeply the stalks rise, in radians.
-func _fronds(from: Vector3, count: int, low: float, high: float, stalk: float, blade: float, tint: Color) -> void:
-	var points := PackedVector3Array()
-	var triangles := PackedInt32Array()
-	for i in count:
-		var turn := TAU * i / count + _dice.randf_range(-0.2, 0.2)
-		var rise := _dice.randf_range(low, high)
-		var way := Vector3(cos(turn) * cos(rise), sin(rise), sin(turn) * cos(rise))
-		var side := way.cross(Vector3.UP).normalized()
-		var end := from + way * stalk * _dice.randf_range(0.8, 1.2)
-		_leaf_of(points, triangles, from - side * 0.02, end, from + side * 0.02)
-		for k in 15:
-			var a := lerpf(-1.25, 1.25, k / 14.0)
-			var out := way * cos(a) + side * sin(a)
-			var long := blade * (1.0 - 0.2 * absf(a)) * _dice.randf_range(0.85, 1.15)
-			var across := out.cross(side.cross(way)).normalized() * long * 0.055
-			var middle := end + out * long * 0.55
-			var tip := end + out * long + Vector3(0, -long * _dice.randf_range(0.2, 0.55), 0)
-			_leaf_of(points, triangles, end, middle - across, middle + across)
-			_leaf_of(points, triangles, middle - across, tip, middle + across)
-	Shapes.add(self, Shapes.smooth(points, triangles), Vector3.ZERO, Shapes.finish(tint, Shapes.PAINT))
-
-
-## A triangle that can be seen from both sides.
-func _leaf_of(points: PackedVector3Array, triangles: PackedInt32Array, a: Vector3, b: Vector3, c: Vector3) -> void:
-	var first := points.size()
-	points.append_array([a, b, c, a, c, b])
-	for i in 6:
-		triangles.append(first + i)
-
-
-## Grey beards hanging under the clumps of leaves.
-func _moss(clumps: Array, strands: int) -> void:
-	var points := PackedVector3Array()
-	var triangles := PackedInt32Array()
-	for clump: Array in clumps:
-		for i in strands:
-			var at: Vector3 = clump[0] + Vector3(_dice.randf_range(-0.8, 0.8), _dice.randf_range(-0.9, -0.3), _dice.randf_range(-0.8, 0.8)) * clump[1]
-			var side := Vector3.RIGHT.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(0.004, 0.009)
-			var long := _dice.randf_range(0.3, 0.95)
-			for step in 4:
-				var next := at + Vector3(_dice.randf_range(-0.05, 0.05), -long / 4.0, _dice.randf_range(-0.05, 0.05))
-				var narrower := side * 0.75
-				_leaf_of(points, triangles, at - side, at + side, next + narrower)
-				_leaf_of(points, triangles, at - side, next + narrower, next - narrower)
-				at = next
-				side = narrower
-	Shapes.add(self, Shapes.smooth(points, triangles), Vector3.ZERO, Shapes.finish(Color("8c957e"), Shapes.PAINT))
+	_leaves([[Vector3(0, 0.34, 0), Vector3(0.5, 0.38, 0.5), 130], [Vector3(0.25, 0.5, 0.1), Vector3(0.28, 0.26, 0.28), 50]], _main(Color("3c5529")), 0.14, String(name))
 
 
 ## The neighbours' trees, which are only seen from far away.
@@ -161,7 +108,6 @@ func _build_grove() -> void:
 			Vector2(24.5, 9), Vector2(24, -3), Vector2(14, -9), Vector2(-4.5, -8), Vector2(-17.8, -17), Vector2(26, 27), Vector2(-6.4, 33), Vector2(-34, -15)]:
 		clumps.append_array(_grow(Vector3(at.x, 0, at.y), _dice.randf_range(5.0, 7.0), _dice.randf_range(2.4, 3.2), 30, 0.75))
 	_leaves(clumps, _main(LEAVES), 0.75, 0)
-	_moss(clumps, 14)
 
 
 ## The wood of a tree. Returns where its leaves go.
@@ -244,15 +190,15 @@ func _build_kerb() -> void:
 		Shapes.box(self, Vector3(wide / count - 0.012, 0.16, 0.15), Vector3((i + 0.5) * wide / count - wide / 2, -0.065, 0), CONCRETE.darkened(_dice.randf_range(0.0, 0.14)), 0.02)
 
 
-func _build_mailbox() -> void:
-	size = Vector3(0.25, 1.25, 0.5)
-	_box(0.09, 1.05, 0.09, 0, 0.5, 0, _wood(Color("6f5a45")))
-	_box(0.07, 0.07, 0.34, 0, 0.86, 0.05, _wood(Color("6f5a45")))
-	var tin := Shapes.finish(_main(Color("2b2d31")), Shapes.GLOSS)
-	_box(0.19, 0.12, 0.48, 0, 1.03, 0, tin, 0.01)
-	_tube(0.095, 0.48, 0, 1.09, 0, tin).rotation.x = PI / 2
-	_box(0.012, 0.12, 0.03, 0.105, 1.16, -0.1, Color("a5332a"))
-	_box(0.16, 0.06, 0.006, 0, 1.05, 0.243, METAL)
+func _build_pillar_box() -> void:
+	size = Vector3(0.5, 1.5, 0.5)
+	var red := _glaze(Color("9e1b1b"))
+	_tube(0.23, 0.14, 0, 0.07, 0, BLACK)
+	_tube(0.21, 1.15, 0, 0.71, 0, red)
+	_tube(0.25, 0.07, 0, 1.31, 0, red)
+	_ball(0.23, 0, 1.34, 0, red).scale = Vector3(1.0, 0.4, 1.0)
+	_box(0.24, 0.035, 0.02, 0, 1.12, 0.205, BLACK)
+	_box(0.14, 0.18, 0.02, 0, 0.82, 0.205, WHITE)
 
 
 func _build_street_lamp() -> void:
@@ -279,7 +225,6 @@ func _build_power_pole() -> void:
 	size = Vector3(0.35, 4.0, 0.35)
 	_tube(0.16, 8.6, 0, 4.3, 0, Shapes.finish(Color("5e5042"), Shapes.BARK), 0.11)
 	_box(0.1, 0.12, 2.3, 0, 7.9, 0, _wood(Color("5b4d3f")))
-	_tube(0.2, 0.75, 0.32, 6.7, 0, _metal(Color("8b9092")))
 	var rubber := Color("1d1e20")
 	for z: float in [-1.05, -0.35, 1.05]:
 		_tube(0.04, 0.16, 0, 8.03, z, _glaze(Color("6a4a3a")))
@@ -298,16 +243,6 @@ func _wire(from: Vector3, to: Vector3, thick: float, tint: Color) -> void:
 		var bit := Shapes.slab(self, Vector3(last.distance_to(next) + thick, thick, thick), (last + next) / 2, tint)
 		bit.rotation.z = atan2(next.y - last.y, next.x - last.x)
 		last = next
-
-
-func _build_hydrant() -> void:
-	size = Vector3(0.35, 0.75, 0.35)
-	var iron := _glaze(Color("a33a2c"))
-	_tube(0.15, 0.06, 0, 0.03, 0, iron)
-	_tube(0.1, 0.5, 0, 0.3, 0, iron)
-	_ball(0.115, 0, 0.56, 0, iron)
-	_tube(0.03, 0.08, 0, 0.7, 0, iron)
-	_tube(0.05, 0.34, 0, 0.42, 0, iron).rotation.z = PI / 2
 
 
 # ---------- around the patio ----------
@@ -363,19 +298,14 @@ func _build_bins() -> void:
 			_tube(0.1, 0.05, x + side, 0.1, -0.24, BLACK).rotation.z = PI / 2
 
 
-## The outside half of the air conditioning.
-func _build_air_unit() -> void:
-	size = Vector3(0.8, 0.8, 0.8)
-	_box(0.95, 0.06, 0.95, 0, 0.03, 0, CONCRETE)
-	_box(0.74, 0.68, 0.74, 0, 0.42, 0, _main(Color("a9a698")), 0.03)
-	for i in 9:
-		for turn in 4:
-			var slat := _box(0.62, 0.02, 0.02, 0, 0.17 + i * 0.062, 0, Color("6f6d63"))
-			slat.position = Vector3(0, slat.position.y, 0.372).rotated(Vector3.UP, turn * PI / 2)
-			slat.rotation.y = turn * PI / 2
-	_tube(0.29, 0.03, 0, 0.77, 0, Color("34352f"))
-	for i in 5:
-		_box(0.56, 0.015, 0.012, 0, 0.79, -0.2 + i * 0.1, _metal())
+## For the garden, as if it needed any more water.
+func _build_water_butt() -> void:
+	size = Vector3(0.6, 0.95, 0.6)
+	var plastic := Shapes.finish(_main(Color("2c4634")), Shapes.PAINT)
+	Shapes.loft(self, [[0.14, 0.24, 0.24], [0.55, 0.3, 0.3], [0.95, 0.26, 0.26]], Vector3.ZERO, plastic, 20, 2)
+	_tube(0.28, 0.05, 0, 0.97, 0, plastic)
+	_box(0.4, 0.13, 0.4, 0, 0.065, 0, CONCRETE)
+	_tube(0.02, 0.09, 0, 0.3, 0.31, BLACK).rotation.x = PI / 2
 
 
 ## A hose nobody ever puts away properly.
@@ -430,49 +360,45 @@ func _build_neighbour() -> void:
 	size = Vector3(11.5, 5.4, 8)
 	_night_owl = _dice.randf() < 0.3
 	var paint := _main(Color("c9bfa8"))
-	var walls := Shapes.finish(paint, Shapes.STUCCO)
-	var tiles: Color = [Color("8d4f38"), Color("5d5852"), Color("7a4534"), Color("6b5a48")][_dice.randi() % 4]
+	var walls := Shapes.finish(paint, Shapes.BRICK)
+	var tiles: Color = [Color("43444a"), Color("55534f"), Color("5e3d34"), Color("3a3c44")][_dice.randi() % 4]
 	var white := WHITE.darkened(0.06)
 	var mirror := -1.0 if _dice.randf() < 0.5 else 1.0
 	Shapes.slab(self, Vector3(11, 2.9, 7), Vector3(0, 1.45, 0), walls)
 	_roof(11.9, 2.1, 7.9, 0, 2.9, 0, tiles, walls)
-	# The garage sticks out, and its gable faces the street.
+	# A semi: two houses sharing a wall, each with a bay window that has its own gable.
 	var x := mirror * -3.0
-	Shapes.slab(self, Vector3(4.6, 2.8, 2.4), Vector3(x, 1.4, 4.4), walls)
-	var gable := PrismMesh.new()
-	gable.size = Vector3(4.6, 1.3, 4.4)
-	Shapes.add(self, gable, Vector3(x, 3.45, 3.4), walls)
-	for side: float in [-1.0, 1.0]:
-		var half := Shapes.slab(self, Vector3(2.95, 0.09, 4.9), Vector3(x + side * 1.22, 3.52, 3.45), Shapes.finish(tiles, Shapes.SHINGLES))
-		half.rotation.z = -side * atan2(1.3, 2.3)
-		var trim := _plank(2.95, 0.16, 0.05, x + side * 1.22, 3.44, 5.88, white)
-		trim.rotation.z = half.rotation.z
-	_plank(3.1, 2.25, 0.06, x, 1.13, 5.6, white)
-	for row in 4:
-		for column in 4:
-			_plank(0.68, 0.46, 0.04, x + (column - 1.5) * 0.74, 0.3 + row * 0.54, 5.63, white.darkened(0.04) if row < 3 else Color("39424a"))
-	_plank(0.5, 0.06, 0.02, x, 0.12, 5.66, METAL)
+	var bays: Array[MeshInstance3D] = []
+	for bay: float in [-3.6, 3.6]:
+		Shapes.slab(self, Vector3(2.5, 2.9, 0.7), Vector3(bay, 1.45, 3.8), walls)
+		var gable := PrismMesh.new()
+		gable.size = Vector3(2.7, 0.9, 1.0)
+		Shapes.add(self, gable, Vector3(bay, 3.35, 3.75), walls)
+		bays.append(_window(bay, 1.5, 4.16))
+	_plank(0.06, 2.9, 0.06, 0.0, 1.45, 3.52, Color("2b2b2b"))  # the drainpipe between them
 	# The front door, under a little porch.
-	var door := mirror * 0.75
-	_plank(1.12, 2.2, 0.08, door, 1.1, 3.5, white)
-	_plank(0.94, 2.05, 0.1, door, 1.05, 3.52, _glaze([Color("5c3a2c"), Color("2f4a4a"), Color("6b2f2c"), Color("33363b")][_dice.randi() % 4]))
-	_plank(2.4, 0.14, 1.3, door, 0.07, 4.1, CONCRETE)
-	_plank(2.4, 0.1, 1.4, door, 2.6, 4.15, white)
-	for side: float in [-1.1, 1.1]:
-		_plank(0.12, 2.5, 0.12, door + side, 1.3, 4.7, white)
+	var doors: Array = [-1.1, 1.1]
+	var paints: Array = [Color("20314f"), Color("5a1f1c"), Color("24392b"), Color("1f2022"), Color("d8d5cc")]
 	var lit := _glowing(Color("ffd79a"))
-	_lit = [_ball(0.07, door + 0.75, 1.8, 3.62, lit)]
-	for at: float in [2.6, 4.4]:
-		var pane := _window(mirror * at, 1.55, 3.5)
+	_lit = []
+	for door: float in doors:
+		_plank(1.12, 2.2, 0.08, door, 1.1, 3.5, white)
+		_plank(0.94, 2.05, 0.1, door, 1.05, 3.52, _glaze(paints[_dice.randi() % paints.size()]))
+		_plank(0.26, 0.05, 0.03, door, 1.05, 3.59, METAL)  # letterbox
+		_plank(1.4, 0.12, 0.7, door, 2.35, 3.8, Color("43444a"))
+		_plank(1.3, 0.12, 0.6, door, 0.06, 3.8, CONCRETE)
+		_lit.append(_ball(0.06, door + 0.7, 1.8, 3.58, lit))
+	for pane: MeshInstance3D in bays:
 		if _dice.randf() < 0.55:
 			_lit.append(pane)
 	Shapes.join(self, _lit, lit)
 	for side: float in [-1.0, 1.0]:
 		_plank(0.08, 2.7, 0.08, side * 5.45, 1.4, 3.55, white)
-	_plank(0.7, 1.5, 0.7, mirror * 3.4, 4.9, -1.2, Shapes.finish(Color("7d5546"), Shapes.PAINT))
+	for stack: float in [-5.0, 0.0, 5.0]:
+		_plank(0.55, 1.6, 0.8, stack, 4.9, 0.0, walls)
 	_tube(0.05, 0.4, mirror * 1.0, 4.6, 1.5, METAL)
-	for i in 3:
-		_ball(0.42, mirror * (1.9 + i * 1.15), 0.35, 4.0 + 0.1 * (i % 2), Shapes.finish(Color("39492a"), Shapes.FUR)).scale = Vector3(1.2, 0.95 + 0.15 * (i % 2), 0.9)
+	for i in 2:
+		_ball(0.3, mirror * (-0.25 + i * 0.5), 0.25, 3.9 + 0.1 * (i % 2), Shapes.finish(Color("39492a"), Shapes.FUR)).scale = Vector3(1.2, 0.95 + 0.15 * (i % 2), 0.9)
 	# What the neighbours on either side get to see.
 	for side: float in [-1.0, 1.0]:
 		for at: float in [-1.8, 1.4]:
@@ -486,7 +412,6 @@ func _window(x: float, y: float, z: float) -> MeshInstance3D:
 	_plank(1.4, 1.35, 0.08, x, y, z, WHITE.darkened(0.06))
 	for side: float in [-1.0, 1.0]:
 		_plank(0.22, 1.19, 0.11, x + side * 0.5, y, z, _cloth(Color("b9b2a2")))
-		_plank(0.32, 1.35, 0.05, x + side * 0.9, y, z, Color("3d4540"))
 	_plank(1.24, 0.05, 0.12, x, y, z, WHITE.darkened(0.06))
 	return _plank(1.24, 1.19, 0.1, x, y, z, _glaze(Color("2b343b")))
 
@@ -545,9 +470,8 @@ func _build_car() -> void:
 	_box(1.15, 0.12, 0.05, 0, 0.42, 2.2, trim)
 	_box(1.35, 0.12, 0.06, 0, 0.42, -2.25, trim)
 	_box(0.32, 0.13, 0.02, 0, 0.5, 2.26, WHITE)
-	_box(0.32, 0.13, 0.02, 0, 0.72, -2.29, WHITE)
-	for y: float in [-0.02, 0.0, 0.02]:
-		_box(0.26, 0.004, 0.022, 0, 0.72 + y, -2.29, Color("3b4a66"))
+	_box(0.5, 0.11, 0.02, 0, 0.72, -2.29, Color("e2b81c"))
+	_box(0.4, 0.035, 0.022, 0, 0.72, -2.29, Color("1b1c1e"))
 
 
 func _wheel(side: float, z: float, trim: Material) -> void:

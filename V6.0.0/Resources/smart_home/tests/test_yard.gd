@@ -46,9 +46,11 @@ func test_street_lights_up_after_dark() -> void:
 	check(lamps.all(func(lamp: Light3D) -> bool: return lamp.visible and lamp.light_energy > 0.1), "a street lamp is off at night")
 
 
-func test_yard_grows_what_grows_in_florida() -> void:
+func test_yard_looks_like_an_english_one() -> void:
 	var count := {}
 	for piece: Node3D in home.get_node("Yard").get_children():
 		count[piece.kind] = count.get(piece.kind, 0) + 1
-	for kind: String in {"oak": 3, "palm": 4, "palmetto": 3}:
-		check(count.get(kind, 0) >= {"oak": 3, "palm": 4, "palmetto": 3}[kind], "%d of %s" % [count.get(kind, 0), kind])
+	for kind: String in {"oak": 3, "birch": 4, "bush": 3, "pillar_box": 1}:
+		check(count.get(kind, 0) >= {"oak": 3, "birch": 4, "bush": 3, "pillar_box": 1}[kind], "%d of %s" % [count.get(kind, 0), kind])
+	for kind: String in ["palm", "palmetto", "hydrant", "mailbox", "air_unit"]:
+		equal(count.get(kind, 0), 0, "of " + kind)

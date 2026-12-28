@@ -9,7 +9,7 @@ const MODES := ["heat", "cool", "auto", "off"]
 const LOWEST := 50.0
 const HIGHEST := 85.0
 
-@export_range(50, 85) var target := 69.0
+@export_range(10, 30) var target := 20.0
 @export_enum("heat", "cool", "auto", "off") var mode := "auto"
 
 var home: Node3D
@@ -35,7 +35,7 @@ func _ready() -> void:
 
 
 func status() -> Dictionary:
-	return {"room": room, "temperature_f": roundf(home.climate.temperature(room)), "target_f": target, "mode": mode,
+	return {"room": room, "temperature_c": roundf(home.climate.temperature(room)), "target_c": target, "mode": mode,
 		"running": running, "online": mains}
 
 
@@ -46,7 +46,7 @@ func adjust(new_target: Variant, new_mode: Variant, who: String) -> String:
 		target = roundf(new_target * 2.0) / 2.0
 	if new_mode != null:
 		mode = new_mode
-	reported.emit("thermostat_changed", {"room": room, "target_f": target, "mode": mode, "by": who}, false)
+	reported.emit("thermostat_changed", {"room": room, "target_c": target, "mode": mode, "by": who}, false)
 	_decide()
 	return ""
 
@@ -65,7 +65,8 @@ func save() -> Dictionary:
 
 
 func put_back(saved: Dictionary) -> void:
-	target = saved.target
+	# Houses saved before this one went over to Celsius.
+	target = saved.target if saved.target <= 35.0 else roundf((saved.target - 32.0) / 1.8 * 2.0) / 2.0
 	mode = saved.mode
 
 
@@ -75,14 +76,14 @@ func _decide() -> void:
 	if not mains or mode == "off":
 		want = "idle"
 	elif running == "heating":
-		want = "heating" if mode in ["heat", "auto"] and here < target + 0.3 else "idle"
+		want = "heating" if mode in ["heat", "auto"] and here < target + 0.2 else "idle"
 	elif running == "cooling":
-		want = "cooling" if mode in ["cool", "auto"] and here > target - 0.3 else "idle"
+		want = "cooling" if mode in ["cool", "auto"] and here > target - 0.2 else "idle"
 	if want == "idle" and mains:
 		# In auto it leaves a wider gap, so heating and cooling don't fight.
-		if mode in ["heat", "auto"] and here < target - 0.5:
+		if mode in ["heat", "auto"] and here < target - 0.3:
 			want = "heating"
-		elif mode in ["cool", "auto"] and here > target + (2.0 if mode == "auto" else 0.5):
+		elif mode in ["cool", "auto"] and here > target + (1.1 if mode == "auto" else 0.3):
 			want = "cooling"
 	if want != running:
 		running = want

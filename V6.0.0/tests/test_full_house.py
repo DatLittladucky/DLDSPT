@@ -129,7 +129,7 @@ class ClosingAndReopeningTest(unittest.TestCase):
         home.open_house()
         home.ask("set_light", room="office", light="desk", power=True, brightness=35)
         home.ask("set_lock", door="back", locked=False)
-        home.ask("set_thermostat", target_f=64)
+        home.ask("set_thermostat", target_c=17)
         home.close_house()
         deadline = time.monotonic() + 10
         while "offline" not in home.refusal("get_home_status"):
@@ -139,7 +139,7 @@ class ClosingAndReopeningTest(unittest.TestCase):
         desk = next(light for light in status["lights"] if light["light"] == "desk")
         self.assertEqual((desk["power"], desk["brightness"]), (True, 35))
         self.assertFalse(next(door for door in status["doors"] if door["door"] == "back")["locked"])
-        self.assertEqual(status["thermostat"]["target_f"], 64)
+        self.assertEqual(status["thermostat"]["target_c"], 17)
 
 
 if __name__ == "__main__":

@@ -147,11 +147,11 @@ async def set_lock(door: Door, locked: Annotated[bool, Field(description="True t
 
 @mcp.tool(annotations=ACT)
 async def set_thermostat(
-    target_f: Annotated[float | None, Field(ge=50, le=85, description="Degrees Fahrenheit.")] = None,
+    target_c: Annotated[float | None, Field(ge=10, le=30, description="Degrees Celsius.")] = None,
     mode: Annotated[Literal["heat", "cool", "auto", "off"] | None, Field(description="What it may switch on.")] = None,
 ) -> dict:
     """Set the heating and air conditioning. Rooms take a while to follow."""
-    return await ask("set_thermostat", target_f=target_f, mode=mode)
+    return await ask("set_thermostat", target_c=target_c, mode=mode)
 
 
 # ---------- pets and cleaning ----------

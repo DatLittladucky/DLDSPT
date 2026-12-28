@@ -4,7 +4,7 @@ extends Node3D
 
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
-const Jacksonville := preload("res://scripts/jacksonville.gd")
+const Manchester := preload("res://scripts/manchester.gd")
 const GROUND := preload("res://shaders/ground.gdshader")
 const GRASS := preload("res://shaders/grass.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
@@ -12,13 +12,13 @@ const SKY := preload("res://shaders/sky.gdshader")
 ## How much sun gets through, how grey the sky is, and how much colder it gets.
 const WEATHERS := {
 	"clear": {"sun": 1.0, "grey": 0.0, "colder": 0.0},
-	"cloudy": {"sun": 0.3, "grey": 0.8, "colder": 3.0},
-	"rain": {"sun": 0.15, "grey": 1.0, "colder": 6.0},
-	"storm": {"sun": 0.05, "grey": 1.0, "colder": 8.0},
-	"snow": {"sun": 0.25, "grey": 0.9, "colder": 26.0},
-	"fog": {"sun": 0.2, "grey": 1.0, "colder": 5.0},
+	"cloudy": {"sun": 0.3, "grey": 0.8, "colder": 1.5},
+	"rain": {"sun": 0.15, "grey": 1.0, "colder": 3.0},
+	"storm": {"sun": 0.05, "grey": 1.0, "colder": 4.0},
+	"snow": {"sun": 0.25, "grey": 0.9, "colder": 8.0},
+	"fog": {"sun": 0.2, "grey": 1.0, "colder": 2.0},
 }
-const FREEZING := 32.0
+const FREEZING := 0.0
 ## A little below the floors, or the two would flicker where they overlap.
 const GROUND_LEVEL := -0.04
 const DAY := 86400.0
@@ -48,7 +48,7 @@ var _until_repaint := 0.0
 
 func _ready() -> void:
 	var utc := Time.get_unix_time_from_system()
-	now = utc + Jacksonville.hours_from_utc(utc) * 3600.0
+	now = utc + Manchester.hours_from_utc(utc) * 3600.0
 	_build_ground()
 	_build_sky()
 	_show_weather(weather)
@@ -78,17 +78,19 @@ func daylight() -> float:
 
 ## The direction of the sun.
 func sun() -> Vector3:
-	return Jacksonville.sun(now)
+	return Manchester.sun(now)
 
 
 ## Today's, as "HH:MM".
 func sunrise_and_sunset() -> Array:
-	return Jacksonville.sunrise_and_sunset(now).map(func(t: float) -> String: return Time.get_time_string_from_unix_time(int(t + 30.0)).left(5))
+	return Manchester.sunrise_and_sunset(now).map(func(t: float) -> String: return Time.get_time_string_from_unix_time(int(t + 30.0)).left(5))
 
 
 func temperature() -> float:
-	var usual := Jacksonville.temperature(now) - float(WEATHERS[weather].colder)
-	return minf(usual, FREEZING - 2.0) if weather == "snow" else usual
+	var usual := Manchester.temperature(now) - float(WEATHERS[weather].colder)
+	if weather == "snow":
+		return minf(usual, FREEZING - 1.0)
+	return maxf(usual, FREEZING + 1.0) if weather in ["rain", "storm"] else usual  # colder than that, and it would not be rain
 
 
 ## Choose the weather, which then stays until leave_weather_alone().
@@ -108,7 +110,7 @@ func wait_for_change(seconds: float) -> void:
 
 
 func _change_weather() -> void:
-	var odds: Dictionary = Jacksonville.odds(now)
+	var odds: Dictionary = Manchester.odds(now)
 	var pick := randf() * float(odds.values().reduce(func(a: float, b: float) -> float: return a + b))
 	for kind: String in odds:
 		pick -= odds[kind]

@@ -70,11 +70,18 @@ void fragment() {
 		color *= mix(0.45, 1.3, ridges) * mix(0.8, 1.15, worn);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.1;
-	} else if (made_of > 0.15) {  // stucco
+	} else if (made_of > 0.175) {  // stucco
 		color *= mix(1.0, mix(0.86, 1.1, noise3(world * 28.0)), seen(pixel * 28.0));
 		color *= mix(0.9, 1.05, noise(vec2(world.x + world.z, world.y) * vec2(0.8, 0.5)));
 		color *= mix(0.75, 1.0, smoothstep(0.0, 0.7, world.y));
 		ROUGHNESS = 0.9;
+	} else if (made_of > 0.125) {  // brick
+		float course = world.y / 0.075;
+		float along = (world.x + world.z) / 0.225 + 0.5 * mod(floor(course), 2.0);
+		float mortar = max(step(fract(course), 0.14), step(fract(along), 0.06));
+		color *= mix(1.0, mix(0.75, 1.2, random(vec2(floor(along), floor(course)))), seen(pixel * 9.0));
+		color = mix(color, vec3(0.3, 0.27, 0.23), mortar * seen(pixel * 13.0));
+		ROUGHNESS = 0.95;
 	} else {  // shingles
 		float row = world.y * 9.0;
 		vec2 tab = vec2(floor(row), floor((world.x + world.z) * 3.3 + random(vec2(floor(row), 2.0)) * 5.0));

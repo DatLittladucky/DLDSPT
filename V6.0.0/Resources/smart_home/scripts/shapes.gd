@@ -17,6 +17,7 @@ const FUR := 0.5
 const SKIN := 0.4
 const BARK := 0.3
 const STUCCO := 0.2
+const BRICK := 0.15
 const SHINGLES := 0.1
 
 

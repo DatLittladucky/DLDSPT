@@ -7,18 +7,18 @@ const THROUGH_OUTSIDE_WALL := 14400.0
 const THROUGH_INSIDE_WALL := 6000.0
 const THROUGH_OPENING := 400.0
 const THROUGH_OUTSIDE_DOOR := 300.0
-const HEATING := 0.5 / 60.0  # degrees F per second
-const COOLING := 0.4 / 60.0
+const HEATING := 0.28 / 60.0  # degrees C per second
+const COOLING := 0.22 / 60.0
 
 var home: Node3D
-var _air := {}      # room -> degrees F
+var _air := {}      # room -> degrees C
 var _links := []    # [room, room or "" for outside, door or null]
 
 
 func start() -> void:
 	for room in home.rooms():
 		if not room.outdoors:
-			_air[room.id] = 69.5
+			_air[room.id] = 20.5
 	for wall in get_tree().get_nodes_in_group("walls"):
 		var beside: Vector3 = wall.global_basis.z * 0.5
 		for gap: Vector4 in wall.openings:
@@ -48,7 +48,7 @@ func _door_near(at: Vector3) -> Node:
 	return null
 
 
-## Degrees Fahrenheit in a room, or outside if it isn't one.
+## Degrees Celsius in a room, or outside if it isn't one.
 func temperature(room: String) -> float:
 	return _air.get(room, home.outdoors.temperature())
 

@@ -2,7 +2,7 @@
 
 A Claude Code plugin: say what you want with `/cns` and Claude does it with the tools it has.
 It comes with the controls for the **simulated** smart home in DLDSPT V6, a 3D house in
-Jacksonville, Florida. **Nothing here is connected to real devices.** The front door it locks is a model.
+Manchester, England. **Nothing here is connected to real devices.** The front door it locks is a model.
 
 ## Set up
 On the same computer as Claude Code you need:

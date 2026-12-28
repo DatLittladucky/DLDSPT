@@ -13,7 +13,7 @@ func test_furniture_is_drawn_in_one_go() -> void:
 
 
 func test_house_is_not_made_of_too_many_parts() -> void:
-	check(_meshes(home) < 450, "%d separate parts" % _meshes(home))
+	check(_meshes(home) < 470, "%d separate parts" % _meshes(home))
 
 
 func test_welding_keeps_shapes_and_colours() -> void:

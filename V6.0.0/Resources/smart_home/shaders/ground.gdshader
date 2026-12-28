@@ -61,8 +61,8 @@ void fragment() {
 		}
 		float gutter = smoothstep(0.45, 0.0, min(KERB - at.x, at.x - FAR_KERB));
 		c = mix(c, vec3(0.2, 0.17, 0.13), 0.45 * gutter * noise(at * 7.0));
-		float line = smoothstep(0.075 + pixel * 0.5, 0.055, abs(at.x + 11.5)) * step(fract(at.y / 9.0), 0.36);
-		c = mix(c, vec3(0.55, 0.47, 0.2), line * mix(0.35, 0.9, noise(at * 8.0)));
+		float line = smoothstep(0.075 + pixel * 0.5, 0.055, abs(at.x + 11.5)) * step(fract(at.y / 6.0), 0.6);
+		c = mix(c, vec3(0.6, 0.6, 0.57), line * mix(0.35, 0.9, noise(at * 8.0)));
 	}
 	c *= 1.0 - 0.35 * wet;
 	float puddle = wet * paved * smoothstep(0.55, 0.75, noise(at * 0.8 + 90.0));
