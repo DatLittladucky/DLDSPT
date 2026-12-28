@@ -34,7 +34,7 @@ def godot_command(*args, picture=True):
     command = [GODOT, "--path", str(SIMULATION), "--audio-driver", "Dummy"]
     if not picture:
         return [*command, "--headless", *args]
-    command += ["--resolution", "320x200", *args]
+    command += ["--resolution", "320x200", "--max-fps", "20", *args]
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         command = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24", *command]
     return command

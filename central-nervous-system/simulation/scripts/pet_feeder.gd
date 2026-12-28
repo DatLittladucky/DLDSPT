@@ -93,10 +93,10 @@ func eat(grams: float) -> float:
 
 
 ## Fill it up.
-func touch(who: String) -> void:
+func touch() -> void:
 	hopper = HOPPER
 	_show_food()
-	reported.emit("feeder_refilled", {"feeder": id, "room": room, "by": who}, false)
+	reported.emit("feeder_refilled", {"feeder": id, "room": room}, false)
 
 
 func save() -> Dictionary:

@@ -5,7 +5,7 @@ extends "res://scripts/device.gd"
 
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
-const NIGHT_FILTER := preload("res://shaders/night_vision.gdshader")
+const LENS := preload("res://shaders/security_camera.gdshader")
 const INFRARED := preload("res://shaders/infrared_sky.gdshader")
 const PICTURE := Vector2i(1024, 576)
 const WIDE_ANGLE := 66.0
@@ -16,6 +16,9 @@ const MAX_ZOOM := 6.0
 const DEGREES_PER_SECOND := 120.0
 ## Mean brightness (0 to 1) below which "auto" switches to infrared.
 const TOO_DARK := 0.14
+## Share of the picture that may be plain white before it closes the shutter further.
+const GLARE := 0.04
+const DARKEST_EXPOSURE := 0.1
 
 @export var id := ""
 ## Degrees to the right of straight ahead.
@@ -70,7 +73,8 @@ func _build_eye() -> void:
 	add_child(_screen)
 	_eye = Camera3D.new()
 	_eye.near = 0.03
-	_eye.far = 80.0
+	_eye.far = 200.0
+	_eye.attributes = CameraAttributesPractical.new()
 	_screen.add_child(_eye)
 	_eye.current = true
 
@@ -94,7 +98,7 @@ func _build_eye() -> void:
 	_filter = ColorRect.new()
 	_filter.size = PICTURE
 	_filter.material = ShaderMaterial.new()
-	_filter.material.shader = NIGHT_FILTER
+	_filter.material.shader = LENS
 	paper.add_child(_filter)
 	_caption = Label.new()
 	_caption.position = Vector2(14, 8)
@@ -160,24 +164,28 @@ func snapshot(mode: String) -> Dictionary:
 	_recording.albedo_color = Color.RED
 	_recording.emission = Color.RED
 	var night := mode == "on"
-	var image: Image = await _expose(night)
+	var exposure := 1.0
+	var image: Image = await _expose(night, exposure)
 	if mode == "auto" and _mean_light(image) < TOO_DARK:
 		night = true
-		image = await _expose(night)
+		image = await _expose(night, exposure)
+	while not night and _glare(image) > GLARE and exposure > DARKEST_EXPOSURE:
+		exposure *= 0.4 if _glare(image) > 0.25 else 0.65
+		image = await _expose(night, exposure)
 	_recording.albedo_color = Color("2f6fff")
 	_recording.emission = Color("2f6fff")
 	_busy = false
 	return {"image": image, "night_vision": night}
 
 
-func _expose(night: bool) -> Image:
+func _expose(night: bool, exposure: float) -> Image:
 	_eye.global_transform = _head.global_transform.translated_local(Vector3(0, 0, -0.12))
 	_eye.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(WIDE_ANGLE) / 2.0) / _aim.z))
+	_eye.attributes.exposure_multiplier = exposure
 	_eye.environment = _night if night else null
-	_filter.visible = night
-	if night:
-		_night.sky.sky_material.set_shader_parameter("toward_camera", _eye.global_basis.z + Vector3(0, 0.35, 0))
-		_filter.material.set_shader_parameter("grain_seed", randf() * 100.0)
+	_night.sky.sky_material.set_shader_parameter("toward_camera", _eye.global_basis.z + Vector3(0, 0.35, 0))
+	_filter.material.set_shader_parameter("infrared", night)
+	_filter.material.set_shader_parameter("noise_seed", randf() * 100.0)
 	_caption.text = "%s   %s%s" % [id.to_upper().replace("_", " "), clock.call(), "   IR" if night else ""]
 	# Sharp shadow maps are big, so each camera only holds them while it needs them.
 	_screen.positional_shadow_atlas_size = 4096
@@ -190,11 +198,25 @@ func _expose(night: bool) -> Image:
 	return _screen.get_texture().get_image()
 
 
-func _mean_light(image: Image) -> float:
+## The picture's brightness, boiled down to 64 x 36 values from 0 to 255.
+func _meter(image: Image) -> PackedByteArray:
 	var small: Image = image.duplicate()
 	small.convert(Image.FORMAT_L8)
-	small.resize(32, 18, Image.INTERPOLATE_TRILINEAR)
+	small.resize(64, 36, Image.INTERPOLATE_TRILINEAR)
+	return small.get_data()
+
+
+func _mean_light(image: Image) -> float:
+	var values := _meter(image)
 	var sum := 0
-	for value in small.get_data():
+	for value in values:
 		sum += value
-	return sum / (32.0 * 18.0 * 255.0)
+	return sum / (255.0 * values.size())
+
+
+func _glare(image: Image) -> float:
+	var values := _meter(image)
+	var white := 0
+	for value in values:
+		white += 1 if value > 242 else 0
+	return white / float(values.size())

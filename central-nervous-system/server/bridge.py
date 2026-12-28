@@ -18,8 +18,7 @@ log = logging.getLogger("cns.bridge")
 PROTOCOL = 1
 MAX_MESSAGE = 16 * 1024 * 1024
 
-OFFLINE = ("The home hub is offline. Ask the user to start Smart Home (from the DLDSPT menu, or by running the "
-           "Godot project), then try again.")
+OFFLINE = "The home hub is offline. Ask the user to start it, then try again."
 
 
 class HomeError(Exception):
@@ -147,12 +146,15 @@ class Bridge:
         finally:
             self.store.add_command(action, args, error, round((time.monotonic() - started) * 1000))
 
-    async def _request(self, action, timeout, args):
+    async def _wait_for_house(self):
         if self._house is None:
             try:
                 await asyncio.wait_for(self._house_joined.wait(), self.grace)
             except asyncio.TimeoutError:
                 raise HomeError(self._problem or OFFLINE) from None
+
+    async def _request(self, action, timeout, args):
+        await self._wait_for_house()
         request_id = f"req_{next(self._ids):03d}"
         future = self._pending[request_id] = asyncio.get_running_loop().create_future()
         try:
@@ -186,6 +188,7 @@ class Bridge:
             found.extend(self._take(lambda _alert, event: not kinds or event["event"] in kinds))
             return bool(found)
 
+        await self._wait_for_house()
         async with self._news:
             try:
                 await asyncio.wait_for(self._news.wait_for(arrived), seconds)

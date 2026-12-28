@@ -51,6 +51,15 @@ static func ball(parent: Node3D, radius: float, at: Vector3, look: Variant) -> M
 	return add(parent, mesh, at, look)
 
 
+static func capsule(parent: Node3D, radius: float, height: float, at: Vector3, look: Variant) -> MeshInstance3D:
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.radial_segments = 16
+	mesh.rings = 4
+	return add(parent, mesh, at, look)
+
+
 static func collide(body: CollisionObject3D, size: Vector3, at: Vector3) -> CollisionShape3D:
 	var shape := CollisionShape3D.new()
 	var solid := BoxShape3D.new()

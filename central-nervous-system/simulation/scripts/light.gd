@@ -28,6 +28,7 @@ func _ready() -> void:
 	_bulb.shadow_bias = 0.05
 	_bulb.omni_range = reach
 	_bulb.omni_attenuation = 1.1
+	_bulb.light_cull_mask &= ~Layers.SEE_SMOKE  # smoke right next to a bulb would turn plain white
 	add_child(_bulb)
 	_bounce = OmniLight3D.new()
 	_bounce.omni_range = reach * 0.8
@@ -82,7 +83,7 @@ func status() -> Dictionary:
 
 ## Change whatever isn't null, then wait for the bulb to get there.
 func change(power: Variant, level: Variant, warmth: Variant, who: String) -> String:
-	if not mains and who == "app":
+	if not mains and who == BY_APP:
 		return "The %s %s light isn't responding." % [room, id]
 	if level != null:
 		brightness = clampi(roundi(level), 1, 100)
@@ -115,8 +116,8 @@ func put_back(saved: Dictionary) -> void:
 	_show_level()
 
 
-func touch(who: String) -> void:
-	change(not on, null, null, who)
+func touch() -> void:
+	change(not on, null, null, BY_HAND)
 
 
 func _goal() -> float:

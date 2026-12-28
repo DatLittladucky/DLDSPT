@@ -5,6 +5,7 @@ extends StaticBody3D
 
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
+const FOLIAGE := preload("res://shaders/foliage.gdshader")
 
 const WOOD := Color("7a5233")
 const DARK_WOOD := Color("4f3524")
@@ -356,15 +357,47 @@ func _build_bench() -> void:
 func _build_tree() -> void:
 	size = Vector3(0.4, 3.6, 0.4)
 	_tube(0.18, 1.8, 0, 0.9, 0, Color("5f452e"), 0.12)
-	for i in 6:
-		var turn := i * 1.05
-		_ball(0.85 - 0.06 * i, cos(turn) * 0.55, 2.2 + 0.28 * i, sin(turn) * 0.55, Color("3f7a3a").lightened(0.03 * i))
+	for i in 3:
+		_tube(0.07, 1.1, 0.2 * cos(i * 2.1), 2.1, 0.2 * sin(i * 2.1), Color("5f452e"), 0.03).rotation = Vector3(0.5 * sin(i * 2.1), 0, -0.5 * cos(i * 2.1))
+	for i in 9:
+		var turn := i * 2.4
+		var out := 0.75 - 0.05 * i
+		_leaves(0.8 - 0.035 * i, cos(turn) * out, 2.3 + 0.21 * i, sin(turn) * out, _main(Color("47692f")).darkened(0.04 * (i % 3)))
 
 
 func _build_bush() -> void:
 	size = Vector3(0.9, 0.7, 0.6)
-	for x in [-0.25, 0.05, 0.3]:
-		_ball(0.36, x, 0.3, x * 0.3, Color("47803f").lightened(absf(x) * 0.2))
+	for x in [-0.28, 0.0, 0.28]:
+		_leaves(0.36, x, 0.28 + 0.1 * cos(x * 5.0), x * 0.3, Color("3f6630"))
+
+
+func _leaves(radius: float, x: float, y: float, z: float, tint: Color) -> void:
+	var look := ShaderMaterial.new()
+	look.shader = FOLIAGE
+	look.set_shader_parameter("color", tint)
+	look.set_shader_parameter("raggedness", radius * 0.6)
+	_ball(radius, x, y, z, look).mesh.radial_segments = 32
+
+
+## The house across the street, front towards +Z. It's only ever seen from a distance.
+func _build_neighbour() -> void:
+	size = Vector3(10, 5.4, 7)
+	var walls := _main(Color("c9bfa8"))
+	var tiles := Color("4b4340")
+	_box(10, 2.9, 7, 0, 1.45, 0, walls)
+	_box(4.2, 2.7, 1.6, -2.7, 1.35, 4.0, walls.darkened(0.06))
+	for part: Array in [[Vector3(7.8, 2.2, 10.8), Vector3(0, 4.0, 0), PI / 2], [Vector3(4.9, 1.5, 3.2), Vector3(-2.7, 3.45, 3.6), 0.0]]:
+		var roof := PrismMesh.new()
+		roof.size = part[0]
+		Shapes.add(self, roof, part[1], tiles).rotation.y = part[2]
+	_box(0.6, 1.6, 0.6, 3.0, 4.9, -0.6, Color("7d5546"))
+	_box(3.0, 2.1, 0.06, -2.7, 1.05, 4.82, Color("e8e6e0"))
+	for y in [0.55, 1.05, 1.55]:
+		_box(3.0, 0.03, 0.07, -2.7, y, 4.82, Color("b9b6ae"))
+	_box(0.95, 2.05, 0.08, 0.7, 1.05, 3.52, Color("5c3a2c"))
+	for x in [2.1, 3.9]:
+		_box(1.35, 1.25, 0.08, x, 1.55, 3.52, WHITE)
+		_box(1.2, 1.1, 0.1, x, 1.55, 3.52, Color("2a333b"))
 
 
 func _build_fence() -> void:
@@ -385,10 +418,17 @@ func _build_mailbox() -> void:
 func _build_car() -> void:
 	size = Vector3(1.8, 1.45, 4.2)
 	var body := _main(Color("a93232"))
-	_box(1.78, 0.55, 4.2, 0, 0.6, 0, body)
-	_box(1.55, 0.55, 2.1, 0, 1.12, -0.25, body.darkened(0.1))
-	_box(1.57, 0.4, 1.9, 0, 1.14, -0.25, Color("22303d"))
-	_box(1.4, 0.4, 2.12, 0, 1.14, -0.25, Color("22303d"))
+	_box(1.78, 0.5, 4.2, 0, 0.6, 0, body)
+	_box(1.6, 0.2, 4.3, 0, 0.45, 0, Color("26282c"))
+	# A cabin that narrows towards the roof: tubes with four sides, stretched along the car.
+	var cabin := Node3D.new()
+	cabin.position.z = -0.25
+	cabin.scale = Vector3(1.12, 1, 1.85)
+	add_child(cabin)
+	for part: Array in [[1.02, 0.86, 0.5, 1.09, Color("1b242c")], [0.875, 0.82, 0.07, 1.375, body.darkened(0.05)]]:
+		var tube := Shapes.tube(cabin, part[0], part[2], Vector3(0, part[3], 0), part[4], part[1])
+		tube.mesh.radial_segments = 4
+		tube.rotation.y = PI / 4
 	for x in [-0.84, 0.84]:
 		for z in [-1.3, 1.3]:
 			_tube(0.33, 0.2, x, 0.33, z, BLACK).rotation.z = PI / 2

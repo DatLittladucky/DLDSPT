@@ -11,8 +11,6 @@ func prepare() -> void:
 	Engine.time_scale = 4.0
 	for litter in get_tree().get_nodes_in_group("dirt") + get_tree().get_nodes_in_group("loose"):
 		litter.free()
-	for somebody in get_tree().get_nodes_in_group("living"):
-		somebody.free()
 
 
 func _state(id: String) -> String:
@@ -103,7 +101,7 @@ func test_sock_jams_it_until_somebody_helps() -> void:
 	await until(func() -> bool: return _state("rosie") == "stuck", LONG_ENOUGH, "getting stuck")
 	equal(heard.filter(func(h: Dictionary) -> bool: return h.event == "roomba_stuck" and h.alert).size(), 1, "alerts")
 	check("brush" in await refusal("roomba_dock", {"roomba": "rosie"}), "should say what is wrong")
-	home.roomba("rosie").touch("Alex")
+	home.roomba("rosie").touch()
 	equal(_state("rosie"), "cleaning", "carries on where it was")
 	await _finished("rosie")
 	equal(get_tree().get_nodes_in_group("loose").size(), 0, "the sock was picked up")
@@ -144,7 +142,7 @@ func test_full_bin_ends_the_job() -> void:
 	await until(func() -> bool: return times_heard("roomba_bin_full") == 1, LONG_ENOUGH, "filling up")
 	await until(func() -> bool: return _state("rosie") == "docked", 300, "going home")
 	check("bin" in await refusal("roomba_clean", {"roomba": "rosie", "room": "kitchen"}), "should ask to be emptied")
-	home.roomba("rosie").touch("Alex")
+	home.roomba("rosie").touch()
 	await ask("roomba_clean", {"roomba": "rosie", "room": "kitchen"})
 
 

@@ -108,11 +108,23 @@ func test_odd_arguments_are_refused() -> void:
 	check("launch" in await refusal("launch"), "unknown command")
 
 
-func test_who_did_it_is_reported() -> void:
+func test_outside_door_left_open_raises_an_alert() -> void:
+	Engine.time_scale = 4.0
 	await ask("set_lock", {"door": "back", "locked": false})
-	home.light("hall", "west").touch("Alex")
+	await ask("set_door", {"door": "back", "open": true})
+	await ask("set_door", {"door": "office", "open": true})
+	await seconds(60)
+	equal(times_heard("door_left_open"), 0, "too early to worry")
+	await seconds(80)
+	equal(times_heard("door_left_open", {"door": "back"}), 1, "alerts about the back door")
+	equal(times_heard("door_left_open"), 1, "inside doors don't matter")
+
+
+func test_app_or_by_hand_is_reported() -> void:
+	await ask("set_lock", {"door": "back", "locked": false})
+	home.light("hall", "west").touch()
 	equal(times_heard("door_unlocked", {"door": "back", "by": "app"}), 1, "from the app")
-	equal(times_heard("light_changed", {"room": "hall", "light": "west", "by": "Alex"}), 1, "by hand")
+	equal(times_heard("light_changed", {"room": "hall", "light": "west", "by": "manual"}), 1, "by hand")
 
 
 func test_house_comes_back_the_way_it_was_left() -> void:

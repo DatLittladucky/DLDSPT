@@ -87,7 +87,7 @@ func set_weather(wanted: String) -> void:
 # ---------- building ----------
 func _build_ground() -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(80, 80)
+	plane.size = Vector2(400, 400)
 	_ground.shader = GROUND
 	Shapes.add(self, plane, Vector3(4, -0.06, 6), _ground)
 	var body := StaticBody3D.new()
@@ -109,11 +109,10 @@ func _build_sky() -> void:
 	_world.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_world.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_world.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_world.tonemap_white = 4.0
 	_world.fog_mode = Environment.FOG_MODE_DEPTH
 	_world.fog_density = 1.0
-	_world.fog_depth_begin = 5.0
-	_world.fog_depth_end = 26.0
-	_world.fog_sky_affect = 1.0
+	_world.fog_enabled = true
 	var holder := WorldEnvironment.new()
 	holder.environment = _world
 	add_child(holder)
@@ -186,7 +185,7 @@ func _repaint() -> void:
 		var turn := (hour() - 6.0) / 24.0 * TAU
 		_sun.look_at_from_position(Vector3(cos(turn), maxf(height, 0.04), 0.45) * 50.0, Vector3.ZERO)
 		_sun.light_color = Color("fff4e3").lerp(Color("ff9d52"), golden)
-		_sun.light_energy = 1.4 * smoothstep(-0.05, 0.2, height) * _sunny
+		_sun.light_energy = 1.3 * smoothstep(-0.05, 0.2, height) * _sunny
 	else:
 		_sun.look_at_from_position(Vector3(-20, 40, 15), Vector3.ZERO)
 		_sun.light_color = Color("9db8ff")
@@ -204,8 +203,12 @@ func _repaint() -> void:
 	_sky.ground_bottom_color = horizon.darkened(0.5)
 
 	_world.ambient_light_color = Color("7f95d6").lerp(Color("dfe9f5"), day).lerp(Color("ffd9b8"), golden * 0.5)
-	_world.ambient_light_energy = lerpf(0.028, 0.5, day) * lerpf(1.0, 0.75, _grey) + _flash * 0.25
-	_world.fog_enabled = weather == "fog"
-	_world.fog_light_color = cloud.lightened(0.15 * day)
+	_world.ambient_light_energy = lerpf(0.028, 0.4, day) * lerpf(1.0, 0.75, _grey) + _flash * 0.25
+	# There is always a little haze, so the ground melts into the horizon.
+	var foggy := weather == "fog"
+	_world.fog_depth_begin = 5.0 if foggy else 25.0
+	_world.fog_depth_end = 26.0 if foggy else 170.0
+	_world.fog_light_color = cloud.lightened(0.15 * day) if foggy else horizon
+	_world.fog_sky_affect = 1.0 if foggy else 0.0
 	_ground.set_shader_parameter("snow", _snow)
 	_ground.set_shader_parameter("wet", _wet)

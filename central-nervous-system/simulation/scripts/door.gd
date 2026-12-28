@@ -8,6 +8,7 @@ const Layers := preload("res://scripts/layers.gd")
 const TALL := 2.05
 const DEGREES_PER_SECOND := 100.0
 const PATIENCE := 2.0
+const LEFT_OPEN := 120.0
 
 @export var id := ""
 @export var width := 0.9
@@ -22,6 +23,7 @@ const PATIENCE := 2.0
 var angle := 0.0
 var _goal := 0.0
 var _held_up := 0.0
+var _open_for := 0.0
 var _problem := ""
 var _leaf: AnimatableBody3D
 var _lock_light: StandardMaterial3D
@@ -77,7 +79,7 @@ func status() -> Dictionary:
 func set_open(want: bool, who: String) -> String:
 	if want and locked:
 		return "The %s door is locked." % id
-	if not mains and who == "app":
+	if not mains and who == BY_APP:
 		return "The %s door opener isn't responding." % id
 	var goal := absf(swing) if want else 0.0
 	if _goal != goal:
@@ -123,8 +125,15 @@ func put_back(saved: Dictionary) -> void:
 		_show_lock()
 
 
-func touch(who: String) -> void:
-	set_open(not is_open(), who)
+func touch() -> void:
+	set_open(not is_open(), BY_HAND)
+
+
+## Somebody tries the handle. Returns whether the door would open.
+func try_handle() -> bool:
+	if locked:
+		reported.emit("lock_tampered", {"door": id}, true)
+	return not locked
 
 
 func _show_lock() -> void:
@@ -133,7 +142,11 @@ func _show_lock() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Engine.is_editor_hint() or angle == _goal:
+	if Engine.is_editor_hint():
+		return
+	if has_lock:
+		_mind_how_long(delta)
+	if angle == _goal:
 		return
 	var next := move_toward(angle, _goal, DEGREES_PER_SECOND * delta)
 	if _something_at(next):
@@ -144,6 +157,13 @@ func _physics_process(delta: float) -> void:
 	_held_up = 0.0
 	angle = next
 	_leaf.rotation_degrees.y = angle * signf(swing)
+
+
+func _mind_how_long(delta: float) -> void:
+	var before := _open_for
+	_open_for = _open_for + delta if is_open() else 0.0
+	if before < LEFT_OPEN and _open_for >= LEFT_OPEN:
+		reported.emit("door_left_open", {"door": id}, true)
 
 
 func _give_up() -> void:

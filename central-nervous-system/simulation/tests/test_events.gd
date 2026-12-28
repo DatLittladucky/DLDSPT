@@ -1,0 +1,113 @@
+extends "res://tests/house_test.gd"
+## Things nobody planned for.
+
+
+func prepare() -> void:
+	await super()
+	Engine.time_scale = 3.0
+
+
+func _strangers() -> Array:
+	return home.living()
+
+
+func test_delivery_rings_the_bell_and_leaves_a_parcel() -> void:
+	home.trouble.start("delivery")
+	await until(func() -> bool: return times_heard("doorbell") == 1, 120, "the doorbell")
+	check(heard.filter(func(h: Dictionary) -> bool: return h.event == "doorbell")[0].alert, "a doorbell is worth telling")
+	equal(_strangers().size(), 1, "somebody is at the door")
+	equal(home.room_at(_strangers()[0].global_position), "porch", "where they are")
+	await until(func() -> bool: return _strangers().is_empty(), 120, "the courier leaving")
+	var parcels := get_tree().get_nodes_in_group("loose").filter(func(l: Node3D) -> bool: return l.kind == "parcel")
+	equal(parcels.size(), 1, "parcels")
+	equal(home.room_at(parcels[0].global_position), "porch", "where the parcel is")
+
+
+func test_locks_keep_a_burglar_out() -> void:
+	home.trouble.start("burglar")
+	var got_in := [false]
+	home.happened.connect(func(event: String, data: Dictionary, _alert: bool) -> void:
+		if event == "motion_detected" and data.room not in ["backyard", "porch"]:
+			got_in[0] = true)
+	await until(func() -> bool: return _strangers().size() == 1, 5, "somebody showing up")
+	await until(func() -> bool: return _strangers().is_empty(), 300, "giving up")
+	check(not got_in[0], "every door was locked")
+	check(times_heard("lock_tampered", {"door": "back"}) >= 1, "the lock should have noticed")
+	check(times_heard("motion_detected", {"room": "backyard"}) >= 1, "the yard sensor should have noticed")
+
+
+func test_unlocked_back_door_lets_a_burglar_in() -> void:
+	await ask("set_lock", {"door": "back", "locked": false})
+	home.trouble.start("burglar")
+	await until(func() -> bool: return times_heard("motion_detected", {"room": "kitchen"}) >= 1, 120, "getting in")
+	await until(func() -> bool: return _strangers().is_empty(), 400, "leaving again")
+
+
+func test_light_coming_on_scares_a_burglar_off() -> void:
+	await ask("set_lock", {"door": "back", "locked": false})
+	home.trouble.start("burglar")
+	await until(func() -> bool: return times_heard("motion_detected", {"room": "kitchen"}) >= 1, 120, "getting in")
+	await ask("set_light", {"room": "kitchen", "power": true})
+	await until(func() -> bool: return _strangers().is_empty(), 25, "running off")
+	equal(times_heard("motion_detected", {"room": "living_room"}), 0, "got no further than the kitchen")
+
+
+func test_dog_comes_to_the_door_when_the_bell_rings() -> void:
+	var dog: Node3D = home.welcome("dog", "Test", Vector3(11, 0, 9.9))
+	home.doorbell().touch()
+	await until(func() -> bool: return home.room_at(dog.global_position) == "hall" and dog.global_position.x < 1.6, 40, "the dog at the front door")
+
+
+func test_locking_up_mid_burglary_does_not_trap_the_simulation() -> void:
+	await ask("set_lock", {"door": "back", "locked": false})
+	home.trouble.start("burglar")
+	await until(func() -> bool: return times_heard("motion_detected", {"room": "kitchen"}) >= 1, 120, "getting in")
+	await seconds(8)
+	home.door("back").close_at_once()
+	home.door("back").locked = true
+	await until(func() -> bool: return _strangers().is_empty(), 400, "letting themselves out")
+
+
+func test_smoke_sets_off_the_alarm_and_airing_out_helps() -> void:
+	home.trouble.start("smoke")
+	await until(func() -> bool: return times_heard("smoke_alarm", {"room": "kitchen"}) == 1, 60, "the alarm")
+	var status := await ask("get_home_status")
+	equal(status.smoke_alarms, [{"room": "kitchen", "alarm": true}], "alarm in the status")
+	await seconds(90)
+	var stale: float = home.trouble.haze
+	await seconds(30)
+	var slow: float = stale - home.trouble.haze
+	await ask("set_lock", {"door": "back", "locked": false})
+	await ask("set_door", {"door": "back", "open": true})
+	stale = home.trouble.haze
+	await seconds(30)
+	var fast: float = stale - home.trouble.haze
+	check(fast > slow * 3.0 and slow > 0.0, "cleared %.2f shut and %.2f open" % [slow, fast])
+	await until(func() -> bool: return times_heard("smoke_cleared", {"room": "kitchen"}) == 1, 300, "the all clear")
+
+
+func test_power_cut_ends_after_a_while() -> void:
+	home.trouble.start("power_cut")
+	check(not home.mains, "the power should be out")
+	await until(func() -> bool: return home.mains, 200, "the power coming back")
+
+
+func test_mess_makes_dirt() -> void:
+	var before := get_tree().get_nodes_in_group("dirt").size()
+	home.trouble.start("mess")
+	check(get_tree().get_nodes_in_group("dirt").size() >= before + 8, "there should be dirt to clean up")
+
+
+func test_dropped_sock_is_on_the_floor() -> void:
+	home.trouble.start("sock")
+	await seconds(3)
+	var socks := get_tree().get_nodes_in_group("loose").filter(func(l: Node3D) -> bool: return l.kind == "sock")
+	check(socks.size() >= 1 and socks[-1].global_position.y < 0.1, "a sock on the floor")
+
+
+func test_nobody_can_say_who_is_there_but_the_camera() -> void:
+	home.trouble.start("delivery")
+	await until(func() -> bool: return times_heard("doorbell") == 1, 120, "the doorbell")
+	var told := str(await ask("get_home_status")) + str(heard)
+	for word: String in ["courier", "delivery", "person", "burglar", "parcel"]:
+		check(word not in told.to_lower(), "'%s' gives away what only a camera can show" % word)

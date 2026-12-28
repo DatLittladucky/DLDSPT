@@ -5,6 +5,10 @@ extends Node3D
 
 signal reported(event: String, data: Dictionary, alert: bool)
 
+## Who did it. A switch can't tell whose finger it was.
+const BY_APP := "app"
+const BY_HAND := "manual"
+
 @export var room := ""
 
 ## Whether the house has electricity. Devices without a battery stop working when it goes.
@@ -24,7 +28,7 @@ func status() -> Dictionary:
 
 
 ## Somebody in the house used the device by hand.
-func touch(_who: String) -> void:
+func touch() -> void:
 	pass
 
 

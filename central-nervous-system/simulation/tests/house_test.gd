@@ -6,8 +6,11 @@ var problems: Array[String] = []
 var heard: Array[Dictionary] = []
 
 
+## Residents move about as they please, so most tests are better off without them.
 func prepare() -> void:
 	home = _open()
+	for somebody in home.living():
+		somebody.free()
 	await seconds(0.2)
 
 

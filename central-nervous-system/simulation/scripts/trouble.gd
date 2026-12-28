@@ -1,0 +1,212 @@
+@tool
+extends Node3D
+## Things nobody planned for: visitors, smoke, power cuts and mess. The node sits on the stove.
+
+const Shapes := preload("res://scripts/shapes.gd")
+const Layers := preload("res://scripts/layers.gd")
+const Navigation := preload("res://scripts/navigation.gd")
+## What can happen, and what to call it on a button.
+const KINDS := {
+	"delivery": "Delivery",
+	"burglar": "Burglar",
+	"smoke": "Kitchen smoke",
+	"power_cut": "Power cut",
+	"mess": "Spill",
+	"sock": "Dropped sock",
+}
+const STREET := Vector3(-13, 0, 5.4)
+const OVER_THE_FENCE := Vector3(19.4, 0, 13.0)
+## How fast smoke clears per second in a closed house, and how much an open door adds.
+const STUFFY := 0.002
+const AIRED := 0.014
+
+var home: Node3D
+## Smoke in the kitchen, from 0 (none) to 1 (can't see a thing).
+var haze := 0.0
+var _burning := 0.0
+var _dark := 0.0
+var _plume: CPUParticles3D
+var _cloud: CPUParticles3D
+
+
+func _ready() -> void:
+	Shapes.tube(self, 0.12, 0.05, Vector3(0, 0.025, 0), Color("26272b"), 0.14)
+	Shapes.box(self, Vector3(0.03, 0.02, 0.2), Vector3(0, 0.04, 0.22), Color("26272b"))
+	_plume = _puffs(Vector3(0.05, 0.02, 0.05), 40, 3.0, 0.5)
+	_plume.position.y = 0.08
+	_plume.initial_velocity_min = 0.4
+	_plume.initial_velocity_max = 0.7
+	_cloud = _puffs(Vector3(2.6, 0.6, 2.2), 70, 9.0, 1.7)
+	_cloud.position = Vector3(1.2, 0.95, -2.7)
+	_cloud.initial_velocity_min = 0.02
+	_cloud.initial_velocity_max = 0.1
+
+
+func _puffs(spread_over: Vector3, amount: int, lasting: float, wide: float) -> CPUParticles3D:
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	var soft := GradientTexture2D.new()
+	soft.gradient = fade
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	var look := Shapes.paint(Color(0.55, 0.55, 0.57, 0.99))
+	look.albedo_texture = soft
+	look.vertex_color_use_as_albedo = true
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	look.proximity_fade_enabled = false
+	var quad := QuadMesh.new()
+	quad.size = Vector2(wide, wide)
+	quad.material = look
+	var coming_and_going := Gradient.new()
+	coming_and_going.offsets = [0.0, 0.25, 0.6, 1.0]
+	coming_and_going.colors = [Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]
+	var growing := Curve.new()
+	growing.add_point(Vector2(0, 0.45))
+	growing.add_point(Vector2(1, 1))
+	var emitter := CPUParticles3D.new()
+	emitter.mesh = quad
+	emitter.amount = amount
+	emitter.lifetime = lasting
+	emitter.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	emitter.emission_box_extents = spread_over
+	emitter.direction = Vector3.UP
+	emitter.spread = 20.0
+	emitter.gravity = Vector3.ZERO
+	emitter.color_ramp = coming_and_going
+	emitter.scale_amount_curve = growing
+	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	emitter.layers = Layers.SEE_SMOKE
+	emitter.emitting = false
+	add_child(emitter)
+	return emitter
+
+
+func start(kind: String) -> void:
+	call("_" + kind)
+
+
+# ---------- visitors ----------
+func _visitor(title: String, from: Vector3, looks: Dictionary) -> Node3D:
+	var visitor: Node3D = home.welcome("person", title, from, looks)
+	visitor.obedient = true
+	return visitor
+
+
+## Someone brings a parcel, rings, waits a moment and leaves.
+func _delivery() -> void:
+	var courier := _visitor("Courier", STREET, {"shirt": Color("7a4a20"), "trousers": Color("4d3a28"), "extras": {"cap": Color("7a4a20")}})
+	courier.carry(home.drop("parcel", STREET))
+	var bell: Node3D = home.doorbell()
+	if await courier.walk_to(bell.to_global(Vector3(0, 0, 0.6))):
+		courier.face(bell.global_position)
+		await courier.stay(1.0)
+		courier.let_go()
+		await courier.stay(1.0)
+		bell.touch()
+		await courier.stay(randf_range(8, 15))
+	await courier.walk_to(STREET)
+	courier.queue_free()
+
+
+## Someone tries the doors, and goes in if one isn't locked. A light coming on scares them off.
+func _burglar() -> void:
+	var burglar := _visitor("Burglar", OVER_THE_FENCE, {"shirt": Color("1c1d21"), "trousers": Color("17181c"), "extras": {"hood": Color("1c1d21")}})
+	burglar.skittish = true
+	for id: String in ["back", "front"]:
+		var door: Node3D = home.door(id)
+		if burglar.scared or not await burglar.walk_to(_step(door, 1.0)):
+			continue
+		burglar.face(_step(door, 0.0))
+		if await _force(burglar, door):
+			await _ransack(burglar)
+			break
+	if not await burglar.walk_to(OVER_THE_FENCE):
+		# Shut in. From the inside the bolt turns by hand.
+		var way_out: Node3D = home.door("back")
+		if await burglar.walk_to(_step(way_out, -1.0)):
+			await way_out.set_locked(false, "manual")
+			await burglar.walk_to(OVER_THE_FENCE)
+	burglar.queue_free()
+
+
+## The spot in front of the middle of a door: 1 for outside, -1 for inside, 0 for on the threshold.
+func _step(door: Node3D, side: float) -> Vector3:
+	return door.to_global(Vector3(door.width / 2, 0, side * 0.7 * signf(door.swing)))
+
+
+func _force(burglar: Node3D, door: Node3D) -> bool:
+	for attempt in 2:
+		await burglar.stay(2.5)
+		if burglar.scared:
+			return false
+		if door.try_handle():
+			return true
+	return false
+
+
+func _ransack(burglar: Node3D) -> void:
+	for room: String in ["kitchen", "living_room", "office"]:
+		if burglar.scared:
+			return
+		if await burglar.walk_to(home.navigation.somewhere(home.room(room), Navigation.PERSON)):
+			burglar.pose = "busy"
+			await burglar.stay(randf_range(5, 10))
+
+
+# ---------- accidents ----------
+func _smoke() -> void:
+	_burning = 45.0
+
+
+func _power_cut() -> void:
+	home.set_mains(false)
+	_dark = randf_range(60, 150)
+
+
+func _indoors() -> Node3D:
+	return home.rooms().filter(func(r: Node) -> bool: return not r.outdoors).pick_random()
+
+
+func _mess() -> void:
+	var middle: Vector3 = home.navigation.somewhere(_indoors(), Navigation.ROBOT)
+	var left := randi_range(8, 12)
+	while left > 0:
+		var spot := middle + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
+		if home.navigation.is_free(home.navigation.cell_of(spot), Navigation.ROBOT):
+			home.add_dirt(spot)
+			left -= 1
+
+
+func _sock() -> void:
+	home.drop("sock", home.navigation.somewhere(_indoors(), Navigation.ROBOT) + Vector3(0, 0.4, 0))
+
+
+func _physics_process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	if _dark > 0.0:
+		_dark -= delta
+		if _dark <= 0.0:
+			home.set_mains(true)
+	_burning = maxf(0.0, _burning - delta)
+	if _burning > 0.0:
+		haze = minf(1.0, haze + delta / 40.0)
+	haze *= exp(-delta * (STUFFY + AIRED * _draught()))
+	for alarm: Node3D in home.smoke_alarms():
+		alarm.sniff(haze)
+	_plume.emitting = _burning > 0.0
+	_cloud.emitting = haze > 0.03
+	_plume.mesh.material.albedo_color.a = 0.8
+	_cloud.mesh.material.albedo_color.a = minf(0.99, haze * 0.75)
+
+
+## How much fresh air comes in: the back door leads straight into the kitchen, the front door doesn't.
+func _draught() -> float:
+	var air := 0.0
+	for door: Node3D in home.doors():
+		if door.has_lock:
+			air += door.angle / absf(door.swing) * (1.0 if door.room == "kitchen" else 0.3)
+	return air

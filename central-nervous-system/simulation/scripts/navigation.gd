@@ -103,6 +103,17 @@ func _is_free(map: AStarGrid2D, cell: Vector2i) -> bool:
 	return map.is_in_boundsv(cell) and not map.is_point_solid(cell)
 
 
+## Somewhere in a room with nothing in the way.
+func somewhere(room: Node3D, who: int) -> Vector3:
+	refresh()
+	var area: Rect2 = room.area().grow(-0.3)
+	for attempt in 40:
+		var spot := Vector3(randf_range(area.position.x, area.end.x), 0, randf_range(area.position.y, area.end.y))
+		if is_free(cell_of(spot), who):
+			return spot
+	return room.center()
+
+
 ## The free cell closest to a point, preferring the same room. Furniture has none of its own.
 func _free_cell(map: AStarGrid2D, point: Vector3) -> Vector2i:
 	var cell := cell_of(point)

@@ -6,7 +6,10 @@ signal happened(event: String, data: Dictionary, alert: bool)
 signal command_started(id: String, action: String, args: Dictionary)
 signal command_finished(id: String, error: String, picture: Image, milliseconds: int)
 
+const Device := preload("res://scripts/device.gd")
 const Dirt := preload("res://scripts/dirt.gd")
+const Living := preload("res://scripts/living.gd")
+const Loose := preload("res://scripts/loose.gd")
 const JPEG_QUALITY := 0.8
 const PATIENCE := 50.0
 const SAVE_EVERY := 5.0
@@ -34,14 +37,16 @@ var _commands := {
 @onready var outdoors: Node3D = get_node_or_null("Outdoors")
 @onready var climate: Node = get_node_or_null("Climate")
 @onready var navigation: Node = get_node_or_null("Navigation")
+@onready var trouble: Node3D = get_node_or_null("Trouble")
 @onready var link: Node = get_node_or_null("Link")
 
 
 func _ready() -> void:
 	for device in get_tree().get_nodes_in_group("devices"):
 		_adopt(device)
-	if navigation:
-		navigation.home = self
+	for part: Node in living() + [navigation, trouble]:
+		if part:
+			part.home = self
 	if climate:
 		climate.home = self
 		climate.start()
@@ -71,6 +76,8 @@ func time_text() -> String:
 ## Tell everyone who listens. An alert is something that needs attention.
 func report(event: String, data: Dictionary, alert := false) -> void:
 	happened.emit(event, data, alert)
+	for being in living():
+		being.notice(event, data)
 
 
 # ---------- finding things ----------
@@ -99,6 +106,18 @@ func roombas() -> Array[Node]:
 	return _devices("robot")
 
 
+func motion_sensors() -> Array[Node]:
+	return _devices("motion")
+
+
+func smoke_alarms() -> Array[Node]:
+	return _devices("alarm")
+
+
+func living() -> Array[Node]:
+	return get_tree().get_nodes_in_group("living")
+
+
 func rooms() -> Array[Node]:
 	return get_tree().get_nodes_in_group("rooms")
 
@@ -123,6 +142,14 @@ func roomba(id: String) -> Node:
 	return _find(roombas(), "id", id)
 
 
+func sensor(room_id: String) -> Node:
+	return _find(motion_sensors(), "room", room_id)
+
+
+func doorbell() -> Node:
+	return _devices("door").pop_front()
+
+
 func thermostat() -> Node:
 	return _devices("running").pop_front()
 
@@ -141,6 +168,28 @@ func room_at(point: Vector3) -> String:
 		if place.area().has_point(Vector2(point.x, point.z)):
 			return place.id
 	return ""
+
+
+## Let somebody in: a person, a dog or a cat. `looks` can set any of their colours.
+func welcome(kind: String, title: String, at: Vector3, looks := {}) -> Node3D:
+	var being := Living.new()
+	being.kind = kind
+	being.title = title
+	being.home = self
+	for property: String in looks:
+		being.set(property, looks[property])
+	add_child(being)
+	being.global_position = Vector3(at.x, 0, at.z)
+	return being
+
+
+## Put down a small thing: a ball, sock, parcel or bone.
+func drop(kind: String, at: Vector3) -> RigidBody3D:
+	var thing := Loose.new()
+	thing.kind = kind
+	add_child(thing)
+	thing.global_position = at
+	return thing
 
 
 func add_dirt(at: Vector3) -> void:
@@ -209,6 +258,7 @@ func execute(message: Dictionary) -> Dictionary:
 		answer = await _commands[action].call(args)
 	else:
 		answer = _refuse("The hub doesn't know the command '%s'." % action)
+	_save()  # before answering, so whatever Claude was told is still true after a restart
 	var picture: Image = answer.get("picture")
 	answer.erase("picture")
 	command_finished.emit(id, answer.get("error", ""), picture, Time.get_ticks_msec() - started)
@@ -284,7 +334,7 @@ func _get_home_status(args: Dictionary) -> Dictionary:
 		status.outdoors = {"weather": outdoors.weather, "temperature_f": roundf(outdoors.temperature())}
 	if thermostat():
 		status.thermostat = thermostat().status()
-	for kind: String in ["lights", "doors", "cameras", "feeders", "roombas"]:
+	for kind: String in ["lights", "doors", "cameras", "feeders", "roombas", "motion_sensors", "smoke_alarms"]:
 		var all := _statuses(call(kind))
 		if all:
 			status[kind] = all
@@ -309,9 +359,9 @@ func _set_light(args: Dictionary) -> Dictionary:
 	var problem := ""
 	for i in here.size():  # they all fade together, so waiting for the last one is enough
 		if i < here.size() - 1:
-			here[i].change(args.get("power"), args.get("brightness"), args.get("color_temp_k"), "app")
+			here[i].change(args.get("power"), args.get("brightness"), args.get("color_temp_k"), Device.BY_APP)
 		else:
-			problem = await here[i].change(args.get("power"), args.get("brightness"), args.get("color_temp_k"), "app")
+			problem = await here[i].change(args.get("power"), args.get("brightness"), args.get("color_temp_k"), Device.BY_APP)
 	return _refuse(problem) if problem else _done({"lights": _statuses(here)})
 
 
@@ -323,7 +373,7 @@ func _set_door(args: Dictionary) -> Dictionary:
 	if wanted == null:
 		return _no_such("door", args.door, doors(), "id")
 	untouched = false
-	var problem: String = await wanted.set_open(args.open, "app")
+	var problem: String = await wanted.set_open(args.open, Device.BY_APP)
 	return _refuse(problem) if problem else _done(wanted.status())
 
 
@@ -335,7 +385,7 @@ func _set_lock(args: Dictionary) -> Dictionary:
 	if wanted == null:
 		return _no_such("door", args.door, doors(), "id")
 	untouched = false
-	var problem: String = await wanted.set_locked(args.locked, "app")
+	var problem: String = await wanted.set_locked(args.locked, Device.BY_APP)
 	return _refuse(problem) if problem else _done(wanted.status())
 
 
@@ -346,7 +396,7 @@ func _set_thermostat(args: Dictionary) -> Dictionary:
 	if thermostat() == null:
 		return _refuse("There is no thermostat.")
 	untouched = false
-	var problem: String = thermostat().adjust(args.get("target_f"), args.get("mode"), "app")
+	var problem: String = thermostat().adjust(args.get("target_f"), args.get("mode"), Device.BY_APP)
 	return _refuse(problem) if problem else _done(thermostat().status())
 
 
@@ -358,7 +408,7 @@ func _feed_pets(args: Dictionary) -> Dictionary:
 	if wanted == null:
 		return _no_such("feeder", args.feeder, feeders(), "id")
 	untouched = false
-	var problem: String = await wanted.dispense(roundi(args.get("portions", 1)), "app")
+	var problem: String = await wanted.dispense(roundi(args.get("portions", 1)), Device.BY_APP)
 	return _refuse(problem) if problem else _done(wanted.status())
 
 
@@ -404,9 +454,13 @@ func _roomba_wait(args: Dictionary) -> Dictionary:
 	if not which.has("roomba"):
 		return which
 	var left: float = args.get("seconds", 30.0)
+	var before := Time.get_ticks_msec()
 	while left > 0.0 and (which.roomba.state in ["cleaning", "returning"] or which.roomba.will_resume):
-		await get_tree().physics_frame
-		left -= get_physics_process_delta_time()
+		await get_tree().process_frame
+		# Whoever is waiting goes by the real clock, and on a slow computer the house runs behind it.
+		var now := Time.get_ticks_msec()
+		left -= maxf(get_process_delta_time() / Engine.time_scale, (now - before) / 1000.0)
+		before = now
 	return _done(which.roomba.status())
 
 

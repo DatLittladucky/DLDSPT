@@ -52,8 +52,8 @@ func adjust(new_target: Variant, new_mode: Variant, who: String) -> String:
 
 
 ## Pressing it steps through the modes.
-func touch(who: String) -> void:
-	adjust(null, MODES[(MODES.find(mode) + 1) % MODES.size()], who)
+func touch() -> void:
+	adjust(null, MODES[(MODES.find(mode) + 1) % MODES.size()], BY_HAND)
 
 
 func save() -> Dictionary:

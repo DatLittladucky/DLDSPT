@@ -171,7 +171,7 @@ func _forget_job() -> void:
 
 
 ## Somebody comes over: empties the bin, clears the brush, and carries it home if it needs that.
-func touch(who: String) -> void:
+func touch() -> void:
 	bin = 0.0
 	error = ""
 	if _caught:
@@ -183,7 +183,7 @@ func touch(who: String) -> void:
 		_forget_job()
 		_park()
 	_way.clear()
-	reported.emit("roomba_serviced", {"roomba": id, "by": who}, false)
+	reported.emit("roomba_serviced", {"roomba": id}, false)
 
 
 # ---------- getting on with it ----------
