@@ -1,7 +1,7 @@
 # Test Dependencies
 
 import importlib
-import pkg_resources
+import importlib.metadata
 
 def test_installed_packages(packages):
     results = {}
@@ -11,7 +11,7 @@ def test_installed_packages(packages):
             version = getattr(imported, '__version__', None)
             if not version:
                 try:
-                    version = pkg_resources.get_distribution(package).version
+                    version = importlib.metadata.version(package)
                 except Exception:
                     version = "Unknown"
             results[package] = f"Installed (version: {version})"
