@@ -4,10 +4,12 @@ extends Node3D
 const Creature := preload("res://scripts/creature.gd")
 const Witnesses := preload("res://scripts/witnesses.gd")
 const Crews := preload("res://scripts/crews.gd")
-const KINDS := {"skinwalker": "The Skinwalker"}
+const TallMan := preload("res://scripts/tall_man.gd")
+const KINDS := {"skinwalker": "The Skinwalker", "slender": "Slender Man"}
 
 var home: Node3D
 var creature: Node3D
+var tall_man: Node3D
 var witnesses: Node
 var crews: Node
 
@@ -15,6 +17,8 @@ var crews: Node
 func _ready() -> void:
 	creature = Creature.new()
 	add_child(creature)
+	tall_man = TallMan.new()
+	add_child(tall_man)
 	witnesses = Witnesses.new()
 	add_child(witnesses)
 	crews = Crews.new()
@@ -22,6 +26,9 @@ func _ready() -> void:
 
 
 func start(kind: String) -> void:
+	if kind == "slender":
+		tall_man.summon(home)
+		return
 	if kind != "skinwalker":
 		return
 	if home.outdoors.daylight() > 0.2:

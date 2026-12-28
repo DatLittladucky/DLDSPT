@@ -74,6 +74,10 @@ stalking from tree to tree. It can attack whoever is on the ground, but not the 
 keeps away from the car park and the emergency services, and takes longer over it each time. All a camera
 shows afterwards is the body, the claw marks and the torch they dropped. Nothing the AI reads ever names it.
 
+**Make something happen → Slender Man** puts a very tall man in a black suit, with no face, among the trees,
+looking into one of the cameras. He is never seen moving, and hurts nobody. Notes turn up on the trunks, which
+a camera can read when it zooms in. Pressing the button again leaves another.
+
 People deal with it even if the AI does nothing:
 
 | Who | What they do |
