@@ -5,6 +5,7 @@ extends Node3D
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const Navigation := preload("res://scripts/navigation.gd")
+const Living := preload("res://scripts/living.gd")
 ## What can happen, and what to call it on a button.
 const KINDS := {
 	"delivery": "Delivery",
@@ -20,9 +21,12 @@ const Yard := preload("res://scripts/yard.gd")
 ## Where they pull up, and what arrives.
 const KERB_SIDE := Vector3(-10.1, 0, 8.0)
 const SERVICES := {
-	"police": {"who": "Police officer", "paint": Color("d9dde0"), "stripe": Color("c8e52b"), "shirt": Color("1d2127")},
-	"fire": {"who": "Firefighter", "paint": Color("b3121b"), "stripe": Color("e8d02a"), "shirt": Color("a8874a")},
-	"ambulance": {"who": "Paramedic", "paint": Color("e2d422"), "stripe": Color("1f7a3a"), "shirt": Color("2c5c3d")},
+	"police": {"who": "Police officer", "paint": Color("d9dde0"), "stripe": Color("c8e52b"), "wears": {"shirt": Color("1d2127"), "trousers": Color("17191d"), "long_sleeves": true,
+		"extras": {"peaked": Color("14161c"), "vest": Color("c3d92e"), "says": "police"}}},
+	"fire": {"who": "Firefighter", "paint": Color("b3121b"), "stripe": Color("e8d02a"), "wears": {"shirt": Color("a8874a"), "trousers": Color("a8874a"),
+		"extras": {"top": "jacket", "helmet": Color("d6c23a"), "bands": Vector2(1.0, 1.3), "says": "fire", "shoes": "leather"}}},
+	"ambulance": {"who": "Paramedic", "paint": Color("e2d422"), "stripe": Color("1f7a3a"), "wears": {"shirt": Color("2c5c3d"), "trousers": Color("24402c"), "long_sleeves": true,
+		"extras": {"bands": Vector2(1.04, 1.24), "says": "ambulance"}}},
 }
 const OVER_THE_FENCE := Vector3(19.4, 0, 13.0)
 ## How fast smoke clears per second in a closed house, and how much an open door adds.
@@ -98,15 +102,16 @@ func start(kind: String) -> void:
 
 
 # ---------- visitors ----------
-func _visitor(title: String, from: Vector3, looks: Dictionary) -> Node3D:
-	var visitor: Node3D = home.welcome("person", title, from, looks)
+## Their clothes are given, their face is anybody's.
+func _visitor(title: String, from: Vector3, wears: Dictionary) -> Node3D:
+	var visitor: Node3D = home.welcome("person", title, from, Living.random_looks("person").merged(wears, true))
 	visitor.obedient = true
 	return visitor
 
 
 ## Someone brings a parcel, rings, waits a moment and leaves.
 func _delivery() -> void:
-	var courier := _visitor("Courier", STREET, {"shirt": Color("7a5530"), "trousers": Color("3f3426"), "long_sleeves": false, "extras": {"cap": Color("5e4024"), "shorts": true, "uniform": true}})
+	var courier := _visitor("Courier", STREET, {"shirt": Color("7a5530"), "trousers": Color("3f3426"), "long_sleeves": false, "extras": {"cap": Color("5e4024"), "shorts": true}})
 	courier.carry(home.drop("parcel", STREET))
 	var bell: Node3D = home.doorbell()
 	if await courier.walk_to(bell.to_global(Vector3(0, 0, 0.6))):
@@ -128,7 +133,7 @@ func _delivery() -> void:
 
 ## Someone tries the doors, and goes in if one isn't locked. A light coming on scares them off.
 func _burglar() -> void:
-	var burglar := _visitor("Burglar", OVER_THE_FENCE, {"shirt": Color("1c1d21"), "trousers": Color("17181c"), "extras": {"hood": Color("1c1d21")}})
+	var burglar := _visitor("Burglar", OVER_THE_FENCE, {"shirt": Color("1c1d21"), "trousers": Color("17181c"), "long_sleeves": true, "extras": {"hood": Color("1c1d21"), "gloves": Color("101114")}})
 	burglar.skittish = true
 	for id: String in ["back", "front"]:
 		var door: Node3D = home.door(id)
@@ -179,7 +184,7 @@ func _parcel_thief() -> void:
 	if parcels.is_empty():
 		return
 	var parcel: RigidBody3D = parcels.back()
-	var thief := _visitor("Stranger", STREET, {"shirt": Color("24262c"), "trousers": Color("1b1c20"), "extras": {"hood": Color("24262c")}})
+	var thief := _visitor("Stranger", STREET, {"shirt": Color("24262c"), "trousers": Color("1b1c20"), "long_sleeves": true, "extras": {"hood": Color("24262c")}})
 	if await thief.walk_to(_beside(parcel.global_position)) and is_instance_valid(parcel):
 		thief.carry(parcel)
 		await thief.walk_to(STREET)
@@ -205,6 +210,11 @@ func send_help(service: String) -> bool:
 	return true
 
 
+## Somebody from a service, dressed for work, still out on the street.
+func visitor_for(service: String) -> Node3D:
+	return _visitor(SERVICES[service].who, STREET, SERVICES[service].wears)
+
+
 func _attend(service: String, vehicle: Node3D) -> void:
 	var looks: Dictionary = SERVICES[service]
 	await get_tree().create_timer(randf_range(20, 40), false, true).timeout
@@ -219,7 +229,7 @@ func _attend(service: String, vehicle: Node3D) -> void:
 	flash.tween_property(blue, "emission_energy_multiplier", 4.0, 0.25)
 	flash.tween_property(blue, "emission_energy_multiplier", 0.0, 0.25)
 	home.report("emergency_vehicle_arrived", {"service": service}, true)
-	var helper := _visitor(looks.who, STREET, {"shirt": looks.shirt, "trousers": Color("17191d"), "long_sleeves": true, "extras": {"uniform": true}})
+	var helper := visitor_for(service)
 	var bell: Node3D = home.doorbell()
 	if await helper.walk_to(bell.to_global(Vector3(0, 0, 0.6))):
 		helper.face(bell.global_position)

@@ -1,0 +1,69 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Skin and clothes. Vertex colour: red is how much light gets there, green is the outer layer, blue is where a beard
+// grows, alpha is how far back it is (0.5 is the middle). UV2 is where it is on somebody 1.8 metres tall.
+
+uniform sampler2D picture : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D word : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec2 tiles = vec2(1.0);
+uniform vec3 dye = vec3(1.0);
+uniform vec3 under = vec3(1.0);
+uniform float rough = 0.85;
+uniform float shine = 0.3;
+uniform float bumpy = 0.0;
+/// Reflective bands: the height of two of them, half their width, and whether they also go over the shoulders.
+uniform vec4 bands = vec4(-1.0, -1.0, 0.025, 0.0);
+/// The straps of a backpack.
+uniform vec4 straps : source_color = vec4(0.0);
+uniform vec4 beard : source_color = vec4(0.0);
+uniform vec4 gloves : source_color = vec4(0.0);
+uniform bool chequered = false;
+/// Cut off where the blue is more than a half.
+uniform bool trimmed = false;
+uniform bool says = false;
+
+void fragment() {
+	if (trimmed && COLOR.b > 0.5) {
+		discard;
+	}
+	vec3 color = texture(picture, UV * tiles).rgb * mix(under, dye, COLOR.g);
+	float glint = shine;
+	float back = step(0.5, COLOR.a);
+	if (chequered && UV.x > 1.5) {
+		vec2 square = floor(vec2(fract(UV.x) * 44.0, UV.y * 3.0));
+		color = vec3(mod(square.x + square.y, 2.0) * 0.65 + 0.02);
+	}
+	if (straps.a > 0.0) {
+		float side = abs(UV2.x) - 0.3 * max(1.3 - UV2.y, 0.0) * (1.0 - back);
+		float strap = smoothstep(0.078, 0.082, side) * smoothstep(0.128, 0.124, side) * smoothstep(1.08, 1.1, UV2.y) * (1.0 - back * step(UV2.y, 1.38));
+		color = mix(color, straps.rgb * (0.8 + 0.4 * step(0.012, abs(side - 0.103))), strap);
+	}
+	if (bands.z > 0.0) {
+		float band = max(step(abs(UV2.y - bands.x), bands.z), step(abs(UV2.y - bands.y), bands.z));
+		band = max(band, bands.w * step(abs(abs(UV2.x) - 0.105), 0.025) * step(bands.y, UV2.y));
+		color = mix(color, vec3(0.62, 0.64, 0.66), band);
+		glint = mix(glint, 0.9, band);
+	}
+	if (says) {
+		vec2 at = mix(vec2((0.05 - UV2.x) / 0.09, (1.36 - UV2.y) / 0.0225), vec2((UV2.x + 0.13) / 0.26, (1.375 - UV2.y) / 0.065), back);
+		if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)))) {
+			color = texture(word, at).rgb;
+		}
+	}
+	if (beard.a > 0.0 && COLOR.b > 0.0) {
+		vec2 hair = floor(UV * vec2(900.0, 600.0));
+		float strand = fract(sin(dot(hair, vec2(12.9898, 78.233))) * 43758.5453);
+		color = mix(color, beard.rgb * (0.7 + 0.6 * strand), smoothstep(0.1, 0.75, COLOR.b + strand * 0.25 - 0.12) * beard.a);
+	}
+	if (gloves.a > 0.0) {
+		color = mix(color, gloves.rgb * (0.8 + 0.4 * fract(UV.x * 90.0)), step(UV2.y, 0.99) * step(0.13, abs(UV2.x)));
+	}
+	ALBEDO = color * mix(0.35, 1.0, COLOR.r);
+	ROUGHNESS = rough;
+	SPECULAR = glint;
+	if (bumpy > 0.0) {
+		NORMAL_MAP = texture(bumps, UV).rgb;
+		NORMAL_MAP_DEPTH = bumpy;
+	}
+}

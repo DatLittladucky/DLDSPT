@@ -8,6 +8,7 @@ signal command_started(id: String, action: String, args: Dictionary)
 signal command_finished(id: String, answer: Dictionary, milliseconds: int)
 
 const Shapes := preload("res://scripts/shapes.gd")
+const People := preload("res://scripts/people.gd")
 const Outdoors := preload("res://scripts/outdoors.gd")
 const Yard := preload("res://scripts/yard.gd")
 const Device := preload("res://scripts/device.gd")
@@ -80,6 +81,7 @@ func _start_lab() -> void:
 
 func _exit_tree() -> void:
 	Shapes.forget()
+	People.forget()
 	Outdoors.forget()
 	Yard.forget_plants()
 

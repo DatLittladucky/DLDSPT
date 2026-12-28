@@ -5,7 +5,8 @@ extends CharacterBody3D
 
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
-const Body := preload("res://scripts/body.gd")
+const Person := preload("res://scripts/person.gd")
+const Pet := preload("res://scripts/pet.gd")
 const Navigation := preload("res://scripts/navigation.gd")
 const HUNGER_PER_SECOND := 1.0 / 40.0
 const MOST_DIRT := 60
@@ -32,7 +33,7 @@ signal tick(delta: float)
 @export_range(0, 100) var hunger := 35.0
 
 var home: Node3D
-## More about how to look: {cap: Color} or {hood: Color}.
+## More about how to look, such as {cap: Color}. People.dressed says what there is.
 var extras := {}
 ## Stays put unless told where to go.
 var obedient := false
@@ -68,7 +69,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	collision_layer = Layers.LIVING
 	collision_mask = 0
-	_body = Body.new()
+	_body = Person.new() if is_person() else Pet.new()
 	add_child(_body)
 	if is_person():
 		_body.build_person({"skin": skin, "hair": hair, "long_hair": long_hair, "long_sleeves": long_sleeves, "beard": beard,

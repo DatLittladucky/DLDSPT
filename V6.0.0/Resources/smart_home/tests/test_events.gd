@@ -182,3 +182,13 @@ func test_paramedic_comes_in_to_see_somebody() -> void:
 	home.welcome("person", "Alex", home.navigation.somewhere(home.room("living_room"), 0))
 	await ask("call_999", {"service": "ambulance", "reason": "someone fell"})
 	await until(func() -> bool: return times_heard("emergency_help", {"service": "ambulance", "outcome": "patient_seen"}) == 1, 250, "the paramedic")
+
+
+func test_whoever_comes_is_dressed_for_it() -> void:
+	for service: Array in [["police", ["peaked", "vest"]], ["fire", ["helmet", "jacket"]], ["ambulance", ["long"]]]:
+		var helper: Node3D = home.trouble.visitor_for(service[0])
+		for part: String in service[1]:
+			check(helper._body.wears(part), "%s without %s" % service)
+		helper.free()
+	home.trouble.start("burglar")
+	check(home.living()[-1]._body.wears("hood"), "a burglar with their face on show")

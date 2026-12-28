@@ -1,7 +1,7 @@
 extends Node3D
 ## You, in the house: flying around like a ghost, or walking through it where everybody can see you.
 
-const Body := preload("res://scripts/body.gd")
+const Person := preload("res://scripts/person.gd")
 const Hand := preload("res://scripts/spectator_hand.gd")
 const Layers := preload("res://scripts/layers.gd")
 const Navigation := preload("res://scripts/navigation.gd")
@@ -101,7 +101,7 @@ func _build_you() -> void:
 	shape.shape.height = 1.6
 	shape.position.y = 0.9
 	you.add_child(shape)
-	_body = Body.new()
+	_body = Person.new()
 	you.add_child(_body)
 	_body.build_person({"skin": Color("d9a27e"), "hair": Color("3b3530"), "shirt": Color("8a8f98"), "trousers": Color("34405a")})
 	for part: VisualInstance3D in _body.find_children("*", "VisualInstance3D", true, false):
