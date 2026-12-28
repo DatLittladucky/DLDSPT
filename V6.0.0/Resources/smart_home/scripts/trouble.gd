@@ -13,6 +13,7 @@ const KINDS := {
 	"power_cut": "Power cut",
 	"mess": "Spill",
 	"sock": "Dropped sock",
+	"parcel_thief": "Parcel thief",
 }
 const STREET := Vector3(-13, 0, 5.4)
 const Yard := preload("res://scripts/yard.gd")
@@ -168,6 +169,23 @@ func _ransack(burglar: Node3D) -> void:
 		if await burglar.walk_to(home.navigation.somewhere(home.room(room), Navigation.PERSON)):
 			burglar.pose = "busy"
 			await burglar.stay(randf_range(5, 10))
+
+
+## A delivery, and somebody who was watching it.
+func _parcel_thief() -> void:
+	await _delivery()
+	await get_tree().create_timer(randf_range(10, 20), false, true).timeout
+	var parcels := get_tree().get_nodes_in_group("loose").filter(func(l: Node3D) -> bool: return l.kind == "parcel")
+	if parcels.is_empty():
+		return
+	var parcel: RigidBody3D = parcels.back()
+	var thief := _visitor("Stranger", STREET, {"shirt": Color("24262c"), "trousers": Color("1b1c20"), "extras": {"hood": Color("24262c")}})
+	if await thief.walk_to(_beside(parcel.global_position)) and is_instance_valid(parcel):
+		thief.carry(parcel)
+		await thief.walk_to(STREET)
+		if is_instance_valid(parcel):
+			parcel.queue_free()
+	thief.queue_free()
 
 
 # ---------- help ----------

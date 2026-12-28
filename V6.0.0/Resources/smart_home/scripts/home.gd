@@ -62,6 +62,20 @@ func _ready() -> void:
 	timer.timeout.connect(_save)
 	add_child(timer)
 	timer.start(SAVE_EVERY)
+	_start_lab()
+
+
+## Started with `-- lab=<scenario> report=<path>`, the house runs one scripted scenario.
+func _start_lab() -> void:
+	var asked := {}
+	for argument in OS.get_cmdline_user_args():
+		asked[argument.get_slice("=", 0)] = argument.substr(argument.find("=") + 1)
+	if not asked.has("lab"):
+		return
+	var lab: Node = load("res://scripts/lab.gd").new()
+	lab.scenario = asked.lab
+	lab.report = asked.get("report", "")
+	add_child.call_deferred(lab)
 
 
 func _exit_tree() -> void:

@@ -2,7 +2,7 @@
 
 A Claude Code plugin: say what you want with `/cns` and Claude does it with the tools it has.
 It comes with the controls for the **simulated** smart home in DLDSPT V6, a 3D house in
-Manchester, England. **Nothing here is connected to real devices.** The front door it locks is a model.
+Manchester, England. **Nothing here is connected to real devices or emergency services.** The front door it locks is a model.
 
 ## Set up
 On the same computer as Claude Code you need:
@@ -32,13 +32,15 @@ from another folder if it should only know what the tools show it.
 If the `home` server doesn't start, `python` is probably missing from your PATH or too old. Set
 `CNS_PYTHON` to the right command, such as `python3`.
 
+## Settings
 | Variable | What it does | Default |
 |---|---|---|
 | `CNS_PYTHON` | Python that runs the server | `python` |
 | `CNS_HOME_PORT` | Port for the house; set it for DLDSPT and Claude Code alike | `8765` |
 | `CNS_DB` | Where history and the house's state are kept | `~/.cns/home.db` |
 
-To update later, pull the code, run these, then restart Claude Code:
+## Update
+Pull the latest code, run these in your terminal (not inside Claude Code), then restart Claude Code:
 ```
 claude plugin marketplace update dldspt
 claude plugin update central-nervous-system@dldspt
