@@ -12,6 +12,7 @@ func prepare() -> void:
 	home = _open("forest")
 	await seconds(0.3)
 	home._until_hiker = INF
+	home._until_ranger = INF
 	for hiker: Node3D in home.hikers():
 		hiker.free()
 	home.outdoors.set_hour(12.0)
@@ -475,3 +476,123 @@ func test_whoever_they_have_found_cant_be_taken_away_from_them() -> void:
 	await until(func() -> bool: return _crew("Paramedic").all(func(p: Node3D) -> bool: return p._body.bearing), 90, "them fetching the stretcher")
 	check(body.has_meta("crew"), "somebody could still delete them")
 	await until(func() -> bool: return _taken() == 1, 300, "them being taken to hospital")
+
+
+# ---------- how the evening goes ----------
+func test_the_ranger_goes_to_see_who_screamed() -> void:
+	var body := await _victim(STRAIGHT)
+	check(not home.trouble.witnesses.sees(home.scout, body), "the ranger can see them from up there")
+	await until(func() -> bool: return _is_with(home.scout, body), 120, "the ranger beside them")
+	await until(func() -> bool: return _rang("ambulance") == 1, 40, "the ranger ringing 999")
+
+
+func test_hikers_go_to_see_who_screamed_or_get_out() -> void:
+	home.scout.free()
+	for brave: float in [1.0, 0.0]:
+		home.trouble.witnesses.brave = brave
+		var hiker := _hiker(60)
+		home.hike(hiker, false)
+		await seconds(1.0)
+		var body := await _victim(130)
+		if brave:
+			await until(func() -> bool: return _is_with(hiker, body), 90, "the hiker beside them")
+			hiker.free()
+		else:
+			for i in 60 * 90:
+				await get_tree().physics_frame
+				if not is_instance_valid(hiker) or hiker.has_meta("found"):
+					break
+			check(not is_instance_valid(hiker), "they stayed about")
+		body.free()
+
+
+func test_police_who_hear_a_scream_go_to_see() -> void:
+	home.scout.free()
+	home.outdoors.set_hour(23.0)
+	await _call("police", "Somebody is screaming at the creek")
+	await until(func() -> bool: return _crew("Police officer").size() == 2 and _crew("Police officer").all(func(o: Node3D) -> bool: return o._body.searching), 120, "them searching")
+	await seconds(35.0)
+	await _victim(99)  # right where they began
+	check(_crew("Police officer").all(func(o: Node3D) -> bool: return o.global_position.distance_to(home.woods.trail[99]) > 16.0), "they are still there")
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "police", "outcome": "another_casualty_found"}) == 1, 240, "the police finding them")
+	equal(times_heard("emergency_help", {"outcome": "searched_nobody_found"}), 0, "times they gave up before that")
+	await until(func() -> bool: return _taken() == 1, 300, "them being taken to hospital")
+
+
+func test_it_gets_more_careful_every_time() -> void:
+	home.outdoors.set_hour(23.0)
+	home.scout.free()
+	var it: Node3D = home.trouble.creature
+	it.summon(home)
+	for hiker: Node3D in home.hikers():
+		hiker.free()
+	var waits: Array[float] = []
+	for i in 4:
+		await _victim(40 + i * 40)
+		waits.append(it._patience)
+	check(waits[0] < 110.0 and waits[3] > 180.0, "it waits %s seconds" % [waits])
+
+
+func test_nobody_appears_out_of_nowhere() -> void:
+	home.outdoors.set_hour(23.0)
+	home.scout.free()
+	var it: Node3D = home.trouble.creature
+	it.summon(home)
+	for hiker: Node3D in home.hikers():
+		hiker.free()
+	it._patience = -100.0
+	home._until_hiker = 500.0
+	var where := Vector3.INF
+	for i in 60 * 30:
+		await get_tree().physics_frame
+		if home.hikers():
+			where = home.hikers()[0].global_position
+			break
+	check(where.distance_to(home.woods.access[0]) < 1.0, "somebody appeared at %s" % where)
+
+
+func test_another_ranger_comes_in_the_morning() -> void:
+	home._until_ranger = 5.0
+	home.outdoors.set_hour(2.0)
+	home.scout.free()
+	await seconds(5.0)
+	check(not is_instance_valid(home.scout), "there is one in the middle of the night")
+	home.outdoors.set_hour(10.0)
+	await until(func() -> bool: return is_instance_valid(home.scout), 60, "another ranger")
+	if is_instance_valid(home.scout):
+		check(home.scout.global_position.distance_to(home.woods.access[0]) < 2.0, "they appeared at %s" % home.scout.global_position)
+		await until(func() -> bool: return home.is_up(home.scout), 200, "them going up the tower")
+
+
+func test_somebody_who_never_made_it_to_the_trail_is_found_too() -> void:
+	home.outdoors.set_hour(23.0)
+	home.trouble.creature._home = home
+	var outermost: Array = home.woods.access.filter(func(at: Vector3) -> bool: return home.trouble.creature.is_far_enough_in(at))
+	check(outermost[0].distance_to(home.woods.trail[0]) > 8.0, "that is nearly on the trail: %.1f m" % outermost[0].distance_to(home.woods.trail[0]))
+	var body: Node3D = home.welcome("person", "Hiker", outermost[0])
+	await seconds(0.1)
+	home.trouble.creature._strike(body)
+	check(heard.any(func(h: Dictionary) -> bool: return h.event == "scream" and h.data.get("near", h.data.get("room", "")) == "trailhead"), "it isn't said where the scream came from")
+	await until(func() -> bool: return _is_with(home.scout, body), 150, "the ranger beside them")
+	await until(func() -> bool: return _taken() == 1, 400, "them being taken to hospital")
+
+
+func test_whoever_reaches_the_car_park_is_safe() -> void:
+	home.outdoors.set_hour(23.0)
+	home.scout.free()
+	var it: Node3D = home.trouble.creature
+	it.summon(home)
+	for hiker: Node3D in home.hikers():
+		hiker.free()
+	# The last few metres before it, that it could still get to.
+	var last: Array = home.woods.access.filter(func(at: Vector3) -> bool: return home.navigation.plot.has_point(Vector2(at.x, at.z)))
+	var hiker: Node3D = home.welcome("person", "Hiker", last[0])
+	hiker.obedient = true
+	it._put(home.woods.access[-1])
+	it._prey = hiker
+	it._patience = -100.0
+	home._until_hiker = INF
+	for i in 60 * 15:
+		await get_tree().physics_frame
+		home._until_hiker = INF
+	check(not hiker.has_meta("down"), "it got them in the car park")

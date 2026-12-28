@@ -22,6 +22,7 @@ var witnesses: Node:
 		return get_parent().witnesses
 ## Services that have been sent for: where to, and whether that was for somebody who is down.
 var _out := {}
+var _screams: Array[Vector3] = []  # that nobody has gone to see about since the police came
 
 
 # ---------- being called ----------
@@ -68,6 +69,11 @@ func is_near(at: Vector3, near: float, service := "") -> bool:
 ## Nobody has been sent for, or they have all left again.
 func is_quiet() -> bool:
 	return _out.is_empty()
+
+
+## Officers who hear a scream go there next.
+func hear(at: Vector3) -> void:
+	_screams.append(at)
 
 
 func _attend(service: String) -> void:
@@ -136,11 +142,8 @@ func _walk(who: Node3D, way: Array) -> void:
 ## Back to the car, from wherever they are.
 func _leave(who: Node3D, after: float) -> void:
 	await who.stay(after)
-	for attempt in 60:
-		var out: Array = home.woods.way_out(who.global_position)
-		if await who.walk_along(PackedVector3Array(_between(who.global_position, out[0]) + out)):
-			break
-		await who.stay(0.5)  # somebody has picked them up
+	var out: Array = home.woods.way_out(who.global_position)
+	await _search(who, _between(who.global_position, out[0]) + out)
 	who.queue_free()
 
 
@@ -187,6 +190,18 @@ func _search(who: Node3D, way: Array) -> void:
 
 func _flat(way: Vector3) -> float:
 	return Vector2(way.x, way.z).length()
+
+
+## To wherever somebody has screamed since the police came, until it stays quiet.
+func _follow_screams(officers: Array) -> void:
+	while not _screams.is_empty():
+		var at: Vector3 = _screams.pop_back()
+		await _at_once(officers.map(func(who: Node3D) -> Callable: return _search_near.bind(who, at)))
+
+
+func _search_near(who: Node3D, at: Vector3) -> void:
+	await _search(who, home.woods.way_along(who.global_position, at))
+	await _look_round(who, at)
 
 
 ## All the way round a place, one way or the other.
@@ -264,6 +279,7 @@ func _fetch(crew: Array[Node3D]) -> String:
 	_bearing(crew, true)
 	stretcher.in_hands(crew)
 	var patient := _next()
+	_is_for(crew, patient)
 	var way: Array = home.woods.way_in(patient.global_position if patient else _out.ambulance.to)
 	var place := _alongside(patient) if patient else _on_the_ground(way[-6], (way[-8] - way[-5]).normalized())
 	var ends := await _bring(stretcher, crew, way.slice(BEHIND + 1), place)
@@ -271,6 +287,7 @@ func _fetch(crew: Array[Node3D]) -> String:
 		await _at_once([_look_round.bind(crew[0], place.origin, 1.0), _look_round.bind(crew[1], place.origin, -1.0)])
 		patient = _next()
 		if patient:
+			_is_for(crew, patient)
 			patient.set_meta("crew", true)  # from now on they belong together
 			await _lift(stretcher, ends, place)
 			crew.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(patient.global_position) < b.global_position.distance_to(patient.global_position))
@@ -287,13 +304,20 @@ func _fetch(crew: Array[Node3D]) -> String:
 		medic.pace = CAREFULLY if patient else HURRY
 	var out: Array = home.woods.way_out(place.origin)
 	var further: Vector3 = out[mini(8, out.size() - 1)]
-	var leads := ends[0] if ends[0].global_position.distance_to(further) < ends[1].global_position.distance_to(further) else ends[1]
-	await _one_behind_the_other(leads, ends[1] if leads == ends[0] else ends[0], _between(leads.global_position, out[0]) + out)
+	if ends[1].global_position.distance_to(further) < ends[0].global_position.distance_to(further):
+		ends.reverse()
+	await _one_behind_the_other(ends[0], ends[1], _onto(out, ends[0], ends[1]))
 	stretcher.queue_free()
 	for medic in crew:
 		medic.pace = HURRY
 	_bearing(crew, false)
 	return "casualty_taken_to_hospital" if patient else "nobody_found"
+
+
+## Whom the paramedics are going to, so that they don't step aside for them.
+func _is_for(crew: Array[Node3D], patient: Node3D) -> void:
+	for medic in crew:
+		medic.set_meta("patient", patient.get_instance_id() if patient else 0)
 
 
 ## They walk a stretcher along a way and put it down at a place. Returns who is at its foot end, and who at its head end.
@@ -308,6 +332,15 @@ func _bring(stretcher: Node3D, crew: Array[Node3D], way: Array, place: Transform
 	await stretcher.put_down(place)
 	_bearing(crew, false)
 	return [crew[1 - near], crew[near]]  # the first of them went on to the far end
+
+
+## Onto the way out, at the first point of it that whoever leads can get to without turning back through the stretcher.
+func _onto(out: Array, leads: Node3D, follows: Node3D) -> Array:
+	var ahead := ((leads.global_position - follows.global_position) * Vector3(1, 0, 1)).normalized()
+	var first := 0
+	while first < mini(10, out.size() - 1) and ((out[first] - leads.global_position) * Vector3(1, 0, 1)).normalized().dot(ahead) < -0.25:
+		first += 1
+	return _between(leads.global_position, out[first]) + out.slice(first)
 
 
 ## Each goes back to their end of it, and they pick it up.
@@ -377,6 +410,7 @@ func _see_to(patient: Node3D, place: Transform3D, by_the_feet: Node3D, by_the_he
 # ---------- police and firefighters ----------
 ## One of them stays where somebody is down while the other searches the woods. If nobody is there, both search.
 func _help_from_police(crew: Array[Node3D]) -> String:
+	_screams.clear()
 	var body := _next()
 	var to: Vector3 = body.global_position if body else _out.police.to
 	var way: Array = home.woods.way_in(to).slice(BEHIND + 1)
@@ -392,6 +426,7 @@ func _help_from_police(crew: Array[Node3D]) -> String:
 		var over := [false]
 		var search := func() -> void:
 			await _search(crew[1], _by_way_of(round_, [camp, tower]))
+			await _follow_screams([crew[1]])
 			over[0] = true
 		var stay := func() -> void:
 			while not over[0]:
@@ -401,6 +436,7 @@ func _help_from_police(crew: Array[Node3D]) -> String:
 		var ahead := _past(crew[0], to, there + 9 * onwards) + _along_trail(there, 9 * onwards, many / 2 * onwards)
 		var back := _along_trail(there, -9 * onwards, -many / 2 * onwards)
 		await _at_once([_search.bind(crew[0], _by_way_of(ahead, [camp])), _search.bind(crew[1], _by_way_of(back, [tower]))])
+		await _follow_screams(crew)
 	return "area_secured" if _out.police.for_somebody or crew.any(func(b: Node3D) -> bool: return b.has_meta("knows")) else "searched_nobody_found"
 
 

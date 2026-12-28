@@ -189,12 +189,20 @@ func _call(service: String) -> Dictionary:
 	return await ask("call_999", {"service": service, "reason": "Somebody is lying on the trail"})
 
 
+## Nobody who would find them first and ring 999 themselves.
+func _nobody_else() -> void:
+	home._until_hiker = INF
+	home._until_ranger = INF
+	for somebody: Node3D in home.living():
+		somebody.free()
+
+
 func test_an_ambulance_comes_for_whoever_was_attacked() -> void:
+	_nobody_else()
 	home.outdoors.set_hour(23.0)
-	home.trouble.creature.summon(home)
+	home.trouble.creature._home = home
 	var hiker: Node3D = home.new_hiker(10)
 	await seconds(0.5)
-	home.trouble.creature.global_position = hiker.global_position + Vector3(1, 0, 0)
 	home.trouble.creature._strike(hiker)
 	var answer := await _call("ambulance")
 	check("no substitute" in answer.note and "999" in answer.note, "it doesn't say that this rings nobody: %s" % answer)
@@ -222,9 +230,11 @@ func test_police_and_firefighters_come_to_the_woods_too() -> void:
 
 
 func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void:
+	_nobody_else()
 	for fall in 2:
 		home.outdoors.set_hour(12.0)
-		var hiker: Node3D = home.new_hiker(12)
+		var hiker: Node3D = home.welcome("person", "Hiker", home.woods.trail[12 + fall * 90])
+		hiker.rotation.y = randf() * TAU
 		await seconds(0.3)
 		home.trouble.creature.summon(home)
 		home.trouble.creature.global_position = hiker.global_position + Vector3(1, 0, 0)
@@ -250,13 +260,15 @@ func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void
 				if before.has(what):
 					jumps[what] = maxf(jumps.get(what, 0.0), watched[what].distance_to(before[what]))
 			before = watched
+			if stretcher.bearers.size() == 2 and stretcher._held >= 1.0:
+				for bearer: Node3D in stretcher.bearers:
+					through += int(absf(stretcher.to_local(bearer._body.where("hips")).z) < stretcher.LONG / 2 + 0.05)
 			if stretcher.bearers.size() == 2 and stretcher._held >= 1.0 and stretcher.bearers.all(func(b: Node3D) -> bool: return b._body.walking > 0.05 and b._body._part >= 1.0):
 				held += 1
 				for bearer: Node3D in stretcher.bearers:
 					for side: String in ["left", "right"]:
 						var hand: Vector3 = stretcher.to_local(bearer._body.where("wrist_" + side))
 						off += int(absf(absf(hand.x) - 0.27) > 0.12 or absf(hand.y - 0.1) > 0.12)
-					through += int(absf(stretcher.to_local(bearer._body.where("hips")).z) < stretcher.LONG / 2 + 0.05)
 		check(held > 600, "they only carried it for %d moments" % held)
 		check(off < held * 0.2, "in %d of %d moments a hand isn't at its handle" % [off, held])
 		equal(through, 0, "moments with somebody standing in it")

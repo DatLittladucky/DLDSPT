@@ -7,12 +7,13 @@ const BY_DAY := 16.0
 const BY_TORCH := 9.0
 const RUN := 2.3
 const FLEE := 3.1
+const BRISK := 1.7
 ## How far from somebody on the ground you keep out of the way, and how close a crew is when you make room for it.
 const ASIDE := 3.4
 const COMING := 9.0
 ## Nobody goes to help while what did it is still this close.
 const TOO_CLOSE := 8.0
-const EARSHOT := 45.0
+const EARSHOT := 70.0
 const ATTACKED := "Something came out of the trees and attacked somebody"
 ## How many seconds they stay if nobody comes.
 const PATIENCE := 600.0
@@ -20,6 +21,8 @@ const PATIENCE := 600.0
 var home: Node3D:
 	get:
 		return get_parent().home
+## How likely a hiker is to go and see who screamed, instead of getting out of there.
+var brave := 0.7
 var _until_look := 0.0
 
 
@@ -83,14 +86,15 @@ func matters(who: Variant, body: Variant) -> bool:
 	return is_fine(who) and is_instance_valid(body) and body.has_meta("down")
 
 
-## Everybody out walking who hears a scream stops and looks that way.
+## Hikers and the ranger stop when they hear a scream, unless they are busy with somebody.
 func hear(at: Vector3) -> void:
-	for who: Node3D in home.hikers():
-		if not who.has_meta("found") and who.global_position.distance_to(at) < EARSHOT:
+	for who: Variant in home.hikers() + [home.scout]:
+		if is_fine(who) and not who.has_meta("found") and who.global_position.distance_to(at) < EARSHOT:
 			who.set_meta("heard", at)
 			who.interrupt()
 
 
+## They look that way for a moment.
 func listen(who: Node3D) -> void:
 	var at: Vector3 = who.get_meta("heard")
 	who.remove_meta("heard")
@@ -103,6 +107,20 @@ func listen(who: Node3D) -> void:
 	await who.stay(randf_range(4, 9))
 	if is_instance_valid(who):
 		who._body.searching = false
+
+
+## They follow the trail to where a scream came from, and have a look round if they haven't found anybody by then.
+func go_and_look(who: Node3D, at: Vector3) -> void:
+	var pace: float = who.pace
+	who.pace = BRISK
+	var way: Array = home.woods.way_along(who.global_position, at)
+	if way[0].distance_to(who.global_position) < 1.0 or await who.walk_to(way[0]):
+		if await who.walk_along(PackedVector3Array(way)):
+			who._body.searching = true
+			await who.stay(randf_range(5, 9))
+	if is_instance_valid(who):
+		who._body.searching = false
+		who.pace = pace
 
 
 # ---------- helping ----------
@@ -184,6 +202,8 @@ func _run_for_it(who: Node3D) -> void:
 
 ## From up the tower they ring at once, and wait until it has gone.
 func watch(who: Node3D) -> void:
+	if not who.has_meta("found"):
+		return
 	var body: Variant = who.get_meta("found")
 	if not matters(who, body) or not _is_dangerous(body):
 		return

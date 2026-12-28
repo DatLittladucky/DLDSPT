@@ -41,11 +41,14 @@ const JUMPERS := ["8c8f94", "2b2e35", "5a3b2e", "6d7357", "b8ab8e", "394a63"]
 const HATS := ["2a2d33", "6b2a2a", "3a4a5e", "8a7a5a", "44503a"]
 const PACKS := ["2f3338", "3d4a34", "7a2a26", "27405a"]
 const HIKING := 1.3
+const UNIFORM := {"shirt": Color("46522f"), "trousers": Color("3a3527"),
+	"extras": {"top": "jacket", "under": Color("2f3338"), "shoes": "leather", "cap": Color("2f3a22")}}
 
 var scout: Node3D
 var woods: Node3D
 
 var _until_hiker := 5.0
+var _until_ranger := 45.0  # if there isn't one
 var _seen_in := {}  # area -> when movement was last reported there
 
 
@@ -89,8 +92,8 @@ func _ready() -> void:
 	var manners := Manners.new()
 	manners.home = self
 	add_child(manners)
-	scout = welcome("person", "Ranger", woods.tower + Vector3(0.6, Woods.DECK, -0.6), {"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false,
-		"beard": true, "shirt": Color("46522f"), "trousers": Color("3a3527"), "extras": {"top": "jacket", "under": Color("2f3338"), "shoes": "leather", "cap": Color("2f3a22")}})
+	scout = welcome("person", "Ranger", woods.tower + Vector3(0.6, Woods.DECK, -0.6),
+		{"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false, "beard": true}.merged(UNIFORM))
 	scout.pace = 1.15
 	_patrol()
 	if eyes != null:
@@ -235,7 +238,15 @@ func hike(hiker: Node3D, backwards := randf() < 0.5) -> void:
 				start = await _join(hiker, way)
 			continue
 		if hiker.has_meta("heard"):
+			var at: Vector3 = hiker.get_meta("heard")
 			await witnesses.listen(hiker)
+			if witnesses.is_fine(hiker) and not hiker.has_meta("found") and randf() < witnesses.brave:
+				await witnesses.go_and_look(hiker, at)
+			if witnesses.is_fine(hiker) and not hiker.has_meta("found"):
+				goes_home = true
+				hiker.pace = witnesses.BRISK
+				way = woods.way_out(hiker.global_position)
+				start = await _join(hiker, way)
 			continue
 		if way[start].distance_to(hiker.global_position) > 1.5 and not await hiker.walk_to(way[start]):
 			if witnesses.is_fine(hiker):
@@ -275,6 +286,11 @@ func new_hiker(along := -1) -> Node3D:
 	return hiker
 
 
+## The next one won't be long.
+func somebody_comes() -> void:
+	_until_hiker = minf(_until_hiker, 8.0)
+
+
 ## People out for a walk, not whoever has come to help.
 func hikers() -> Array:
 	return living().filter(func(b: Node) -> bool: return b != scout and not b.has_meta("down") and not b.has_meta("crew") and not b.is_queued_for_deletion())
@@ -287,19 +303,39 @@ func is_up(being: Node3D) -> bool:
 
 ## Whether there is a ranger, and nothing has come up.
 func _on_duty() -> bool:
-	return trouble.witnesses.is_fine(scout) and not scout.has_meta("found")
+	return trouble.witnesses.is_fine(scout) and not scout.has_meta("found") and not scout.has_meta("heard")
 
 
-## The ranger does the rounds, and drops everything for somebody who is hurt.
+## Somebody else takes over, once it's light.
+func _relieve() -> void:
+	scout = welcome("person", "Ranger", woods.access[0], stranger(UNIFORM))
+	scout.pace = 1.15
+	await scout.walk_along(PackedVector3Array(woods.way_in(_foot_of_the_ladder())))
+	while _on_duty() and not is_up(scout):
+		if await scout.walk_to(_foot_of_the_ladder()):
+			await _climb(true)
+		elif _on_duty():
+			await scout.stay(0.5)
+	_patrol()
+
+
+## The ranger does the rounds, goes to see who screamed, and drops everything for somebody who is hurt.
 func _patrol() -> void:
-	while trouble.witnesses.is_fine(scout):
+	var witnesses: Node = trouble.witnesses
+	while witnesses.is_fine(scout):
 		await _rounds()
-		if not trouble.witnesses.is_fine(scout):
+		var at: Vector3 = scout.get_meta("heard", Vector3.INF) if witnesses.is_fine(scout) else Vector3.INF
+		if at != Vector3.INF:
+			await witnesses.listen(scout)
+		if not witnesses.is_fine(scout):
 			return
 		if is_up(scout):
-			await trouble.witnesses.watch(scout)
+			await witnesses.watch(scout)
 			await _climb(false)
-		await trouble.witnesses.help(scout)
+		if at != Vector3.INF and _on_duty():
+			await witnesses.go_and_look(scout, at)
+		if witnesses.is_fine(scout) and scout.has_meta("found"):
+			await witnesses.help(scout)
 		if _on_duty():
 			await scout.walk_to(_foot_of_the_ladder())
 		if _on_duty():
@@ -367,11 +403,16 @@ func _climb(up: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_instance_valid(scout) and outdoors.daylight() > 0.4:
+		_until_ranger -= delta
+		if _until_ranger <= 0.0:
+			_until_ranger = 45.0
+			_relieve()
 	_until_hiker -= delta
 	if _until_hiker <= 0.0:
 		var day: bool = outdoors.daylight() > 0.2
 		_until_hiker = randf_range(40, 90) if day else randf_range(120, 300)
-		if hikers().size() < 2:
+		if hikers().size() < 2 and trouble.crews.is_quiet():  # nobody is let in while the police are there
 			new_hiker()
 	var now := Time.get_ticks_msec() / 1000.0
 	var moving: Array = living().filter(func(b: Node) -> bool: return not b.has_meta("down") and not is_up(b))

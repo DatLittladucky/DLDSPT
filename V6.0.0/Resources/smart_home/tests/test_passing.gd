@@ -10,6 +10,7 @@ func prepare() -> void:
 	home.outdoors.set_weather("cloudy")
 	home.outdoors.set_hour(12.0)
 	home._until_hiker = INF
+	home._until_ranger = INF
 	home.scout.free()
 	for hiker: Node3D in home.hikers():
 		hiker.free()

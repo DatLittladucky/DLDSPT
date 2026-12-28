@@ -21,6 +21,7 @@ var _body: Node3D
 var _way: PackedVector3Array = []
 var _look_again := 0.0
 var _slips_away := false
+var _struck := 0
 
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func summon(home: Node3D) -> void:
 	_body.ground = home.ground
 	_awake = true
 	visible = true
+	_struck = 0
 	_prey = null
 	_way = []
 	_wait = 0.0
@@ -72,7 +74,7 @@ func _physics_process(delta: float) -> void:
 		_awake = false
 		visible = false
 		return
-	if _prey != null and (not is_instance_valid(_prey) or _prey.is_queued_for_deletion() or _home.is_up(_prey) or _is_watched(_prey.global_position)):
+	if _prey != null and (not is_instance_valid(_prey) or _prey.is_queued_for_deletion() or _home.is_up(_prey) or _is_watched(_prey.global_position) or not is_far_enough_in(_prey.global_position)):
 		_prey = null
 		_way = []
 	if _prey != null:
@@ -94,6 +96,11 @@ func _physics_process(delta: float) -> void:
 		_slips_away = _slips_away and not _way.is_empty()
 		_stalk(delta)
 	_move(delta, CHARGE if _prey != null else (SLIP if _slips_away else CREEP))
+
+
+## It never goes near the car park.
+func is_far_enough_in(at: Vector3) -> bool:
+	return _home.navigation.plot.grow(-2.0).has_point(Vector2(at.x, at.z))
 
 
 ## Whether somebody who has come to help is close to a place. They have bright lights, and there are too many of them.
@@ -132,8 +139,8 @@ func _stalk(delta: float) -> void:
 		elif _patience < -25.0:  # nobody came close, so it goes looking
 			if not targets.is_empty():
 				_prey = targets.pick_random()
-			elif _home.trouble.crews.is_quiet():
-				_home.new_hiker(randi() % _home.woods.trail.size())
+			else:
+				_home.somebody_comes()
 		if _prey != null:
 			_way = []
 			_look_again = 0.0
@@ -154,12 +161,12 @@ func _move(delta: float, speed: float) -> void:
 	_body.walking = 0.0 if _way.is_empty() else speed
 
 
-## Hikers on the trail, and the ranger when not up the tower. Nobody who is with those who have come to help.
+## Hikers, and the ranger when not up the tower. Nobody who is with those who have come to help, or as good as gone.
 func _targets() -> Array:
 	var all: Array = _home.hikers()
 	if is_instance_valid(_home.scout) and not _home.scout.has_meta("down") and not _home.is_up(_home.scout):
 		all.append(_home.scout)
-	return all.filter(func(b: Node3D) -> bool: return not _is_watched(b.global_position))
+	return all.filter(func(b: Node3D) -> bool: return is_far_enough_in(b.global_position) and not _is_watched(b.global_position))
 
 
 func _strike(prey: Node3D) -> void:
@@ -190,13 +197,15 @@ func _strike(prey: Node3D) -> void:
 			part.material_override.set_shader_parameter("torn", 1.0)
 	prey.add_child(_soaked(at))
 	_home.drop_torch(prey)
-	_home.report("scream", {"room": _home.room_at(at)}, true)
+	_home.report("scream", _home.nearby(at), true)
 	_home.trouble.witnesses.hear(at)
+	_home.trouble.crews.hear(at)
 	_prey = null
 	_way = []
 	_body.walking = 0.0
 	_body.pose = "kneel"  # for a moment it stays with them
-	_patience = randf_range(40, 80)
+	_struck += 1
+	_patience = randf_range(45, 85) * _struck  # it gets more careful every time
 	_wait = randf_range(3, 6)
 
 

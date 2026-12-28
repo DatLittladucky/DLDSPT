@@ -79,7 +79,7 @@ func _is_clear(place: Vector3) -> bool:
 ## they need (z). Nothing if they won't be in the way.
 func _seen(who: Node3D, other: Node3D) -> Array[Vector3]:
 	if other.has_meta("down"):
-		if who.get_meta("found", 0) is Object or (who.get_meta("duty", "") == "ambulance" and other.has_meta("crew")):
+		if who.has_meta("found") or who.get_meta("patient", 0) == other.get_instance_id():
 			return []  # that's where they are going
 		var parts: Array[Vector3] = []
 		for joint: String in ["head", "chest", "hips", "ankle_left"]:

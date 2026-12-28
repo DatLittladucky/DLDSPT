@@ -151,11 +151,11 @@ func is_hidden(at: Vector3, from: Vector3) -> bool:
 		return (trunk.z < LOW or trunk.z >= BIG) and Geometry2D.get_closest_point_to_segment(middle, eye, place).distance_to(middle) < trunk.z)
 
 
-## Which point of the trail is closest.
-func closest(at: Vector3) -> int:
+## Which point of the trail is closest, or of some other way.
+func closest(at: Vector3, way := trail) -> int:
 	var best := 0
-	for i in trail.size():
-		if trail[i].distance_squared_to(at) < trail[best].distance_squared_to(at):
+	for i in way.size():
+		if way[i].distance_squared_to(at) < way[best].distance_squared_to(at):
 			best = i
 	return best
 
@@ -168,6 +168,23 @@ func way_in(to: Vector3) -> Array:
 		along = trail.slice(there)
 		along.reverse()
 	return access + along
+
+
+## Along the trail from where it is closest to one place to where it is closest to another, whichever way round is
+## shorter, and out towards the car park if that's where the other place is.
+func way_along(from: Vector3, to: Vector3) -> Array:
+	var many := trail.size()
+	var start := closest(from)
+	var end := closest(to)
+	var outside := closest(to, access)
+	var is_outside := access[outside].distance_to(to) < trail[end].distance_to(to) - 0.5
+	var steps := wrapi((0 if is_outside else end) - start, -many / 2, many / 2)
+	var way: Array = range(absi(steps) + 1).map(func(i: int) -> Vector3: return trail[posmod(start + i * signi(steps), many)])
+	if is_outside:
+		var out := access.slice(outside)
+		out.reverse()
+		way += out
+	return way
 
 
 func way_out(from: Vector3) -> Array:
