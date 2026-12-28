@@ -138,6 +138,7 @@ func test_a_stretcher_and_the_police_get_past_each_other() -> void:
 	for medic: Node3D in medics:
 		medic.set_meta("crew", true)
 		medic.set_meta("duty", "ambulance")
+		medic._body.bearing = true  # hands full of stretcher
 	var officer := _somebody(STRAIGHT - 4, 1.75)
 	officer.set_meta("crew", true)
 	officer.set_meta("duty", "police")
@@ -151,7 +152,6 @@ func test_a_stretcher_and_the_police_get_past_each_other() -> void:
 		await get_tree().physics_frame
 		for medic: Node3D in medics:
 			least = minf(least, _flat(medic._body.global_position - officer._body.global_position))
-			if _flat(medic.global_position - officer.global_position) > 7.0:
-				moved[0] = maxf(moved[0], absf(medic._body.position.x))
+			moved[0] = maxf(moved[0], absf(medic._body.position.x))
 	check(least > 0.7, "they were %.2f m apart" % least)
-	check(moved[0] < 0.05, "they stepped aside for each other, by %.2f m" % moved[0])
+	check(moved[0] < 0.05, "with a stretcher between them they stepped aside, by %.2f m" % moved[0])

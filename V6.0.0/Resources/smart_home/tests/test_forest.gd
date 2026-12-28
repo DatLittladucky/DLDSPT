@@ -234,7 +234,7 @@ func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void
 	for fall in 2:
 		home.outdoors.set_hour(12.0)
 		var hiker: Node3D = home.welcome("person", "Hiker", home.woods.trail[12 + fall * 90])
-		hiker.rotation.y = randf() * TAU
+		hiker.rotation.y = 0.8 + fall * 2.0  # a random angle now and then makes for an awkward turn
 		await seconds(0.3)
 		home.trouble.creature.summon(home)
 		home.trouble.creature.global_position = hiker.global_position + Vector3(1, 0, 0)

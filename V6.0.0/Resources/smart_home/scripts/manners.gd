@@ -29,7 +29,7 @@ func _physics_process(delta: float) -> void:
 		var id := who.get_instance_id()
 		var body: Node3D = who._body
 		var walks: bool = body.walking > 0.05
-		if looks and walks:
+		if looks and walks and not body.bearing:  # with a stretcher between them they hold their line
 			_aims[id] = _aside(who, people)
 		var speed := 0.0
 		if walks:  # nobody slides to the side while they stand there
@@ -99,7 +99,8 @@ func _seen(who: Node3D, other: Node3D) -> Array[Vector3]:
 		if together and who.get_meta("duty") == "ambulance":
 			return []
 		# The trail bends, so where they are only says something once they are close.
-		return [Vector3(to.x * smoothstep(3.5, 0.8, far) + ROOM / 2, maxf(0.0, far), ROOM)]
+		var theirs := 0.1 if other._body.bearing else ROOM / 2  # who carries can't give way, so all of it is up to us
+		return [Vector3(to.x * smoothstep(3.5, 0.8, far) + theirs, maxf(0.0, far), ROOM)]
 	var quicker: float = who._body.walking - other._body.walking
 	if same_way > 0.2 and not together and absf(quicker) > 0.15 and absf(to.x) < 1.2:
 		if quicker > 0.0 and far > -0.6 and far < 4.0:
