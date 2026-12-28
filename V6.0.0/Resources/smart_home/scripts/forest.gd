@@ -199,25 +199,43 @@ func _way_round(backwards: bool) -> Array:
 	return woods.access + round_ + out
 
 
-## Joins the trail where it is closest, follows it all the way and leaves.
+## Joins the trail where it is closest, follows it all the way and leaves. Whoever comes across somebody who is hurt
+## helps them, and has had enough after that.
 func hike(hiker: Node3D, backwards := randf() < 0.5) -> void:
+	var witnesses: Node = trouble.witnesses
 	var way := _way_round(backwards)
+	var start := await _join(hiker, way)
+	var goes_home := false
+	while witnesses.is_fine(hiker) and start < way.size():
+		if hiker.has_meta("found"):
+			await witnesses.help(hiker)
+			if witnesses.is_fine(hiker):
+				goes_home = true
+				way = trouble.way_out(hiker.global_position)
+				start = await _join(hiker, way)
+			continue
+		# Every now and then they stop to look at something.
+		var next := way.size() if goes_home else mini(start + randi_range(30, 110), way.size())
+		await hiker.walk_along(PackedVector3Array(way.slice(start, next)))
+		if not witnesses.is_fine(hiker) or hiker.has_meta("found"):
+			continue
+		start = next
+		if start < way.size() - 30:
+			hiker.pose = "phone" if randf() < 0.3 else "stand"
+			await hiker.stay(randf_range(3, 9))
+	if witnesses.is_fine(hiker):
+		hiker.queue_free()
+
+
+## Walks to the closest point of a way. Returns which one that is.
+func _join(hiker: Node3D, way: Array) -> int:
 	var start := 0
 	for i in way.size():
 		if way[i].distance_to(hiker.global_position) < way[start].distance_to(hiker.global_position):
 			start = i
 	if way[start].distance_to(hiker.global_position) > 1.0:
 		await hiker.walk_to(way[start])
-	while is_instance_valid(hiker) and not hiker.has_meta("down") and start < way.size():
-		# Every now and then they stop to look at something.
-		var next := mini(start + randi_range(30, 110), way.size())
-		await hiker.walk_along(PackedVector3Array(way.slice(start, next)))
-		start = next
-		if is_instance_valid(hiker) and not hiker.has_meta("down") and start < way.size() - 30:
-			hiker.pose = "phone" if randf() < 0.3 else "stand"
-			await hiker.stay(randf_range(3, 9))
-	if is_instance_valid(hiker) and not hiker.has_meta("down"):
-		hiker.queue_free()
+	return start
 
 
 ## Somebody new, on their way in, or already so many steps along the trail.
@@ -238,12 +256,28 @@ func is_up(being: Node3D) -> bool:
 	return being.global_position.y - woods.height(being.global_position) > 1.2
 
 
+## Whether there is a ranger, and nothing has come up.
 func _on_duty() -> bool:
-	return is_instance_valid(scout) and not scout.has_meta("down")
+	return trouble.witnesses.is_fine(scout) and not scout.has_meta("found")
 
 
-## The ranger looks out from the tower, and now and then walks a round and sits by the fire.
+## The ranger does the rounds, and drops everything for somebody who is hurt.
 func _patrol() -> void:
+	while trouble.witnesses.is_fine(scout):
+		await _rounds()
+		if not trouble.witnesses.is_fine(scout):
+			return
+		if is_up(scout):
+			await _climb(false)
+		await trouble.witnesses.help(scout)
+		if _on_duty():
+			await scout.walk_to(_foot_of_the_ladder())
+		if _on_duty():
+			await _climb(true)
+
+
+## Looks out from the tower, and now and then walks a round and sits by the fire, until something comes up.
+func _rounds() -> void:
 	while _on_duty():
 		for i in randi_range(4, 8):
 			var side := Vector3.FORWARD.rotated(Vector3.UP, randi() % 4 * PI / 2 + randf_range(-0.5, 0.5))

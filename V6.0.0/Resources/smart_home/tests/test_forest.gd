@@ -3,10 +3,7 @@ extends "res://tests/house_test.gd"
 
 
 func prepare() -> void:
-	home = load("res://scenes/forest.tscn").instantiate()
-	add_child(home)
-	home.happened.connect(func(event: String, data: Dictionary, alert: bool) -> void:
-		heard.append({"event": event, "data": data, "alert": alert}))
+	home = _open("forest")
 	await seconds(0.3)
 
 

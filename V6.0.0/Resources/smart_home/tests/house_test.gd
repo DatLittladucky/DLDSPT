@@ -14,8 +14,8 @@ func prepare() -> void:
 	await seconds(0.2)
 
 
-func _open() -> Node3D:
-	var house: Node3D = load("res://scenes/main.tscn").instantiate()
+func _open(scene := "main") -> Node3D:
+	var house: Node3D = load("res://scenes/%s.tscn" % scene).instantiate()
 	add_child(house)
 	house.happened.connect(func(event: String, data: Dictionary, alert: bool) -> void:
 		heard.append({"event": event, "data": data, "alert": alert}))

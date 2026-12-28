@@ -483,7 +483,7 @@ func _call_999(args: Dictionary) -> Dictionary:
 	if wrong:
 		return _refuse(wrong)
 	var service: String = args.service
-	if not trouble.send_help(service):
+	if not trouble.send_help(service, args.reason):
 		return _refuse("The %s service has already been asked for and is on the way or here." % service)
 	untouched = false
 	report("emergency_call", {"service": service, "reason": args.reason, "by": Device.BY_APP})

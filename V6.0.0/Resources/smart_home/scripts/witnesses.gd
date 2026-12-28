@@ -1,0 +1,210 @@
+extends Node
+## Whoever comes across somebody lying in the woods, and what they do about it.
+
+const Navigation := preload("res://scripts/navigation.gd")
+## From how far away you notice somebody on the ground, by day and by the light of a torch.
+const BY_DAY := 16.0
+const BY_TORCH := 9.0
+const RUN := 2.3
+## How far from somebody on the ground you keep out of the way, and how close a crew is when you make room for it.
+const ASIDE := 3.4
+const COMING := 9.0
+## Nobody goes to help while what did it is still this close.
+const TOO_CLOSE := 8.0
+## How many seconds they stay if nobody comes.
+const PATIENCE := 600.0
+
+var home: Node3D:
+	get:
+		return get_parent().home
+var _until_look := 0.0
+
+
+# ---------- noticing ----------
+func _physics_process(delta: float) -> void:
+	_until_look -= delta
+	if _until_look > 0.0:
+		return
+	_until_look = 0.25
+	var down: Array = get_parent().down()
+	if down.is_empty():
+		return
+	for who: Node3D in home.living():
+		if not _has_eyes_open(who):
+			continue
+		for body: Node3D in down:
+			if not body.get_instance_id() in who.get_meta("knows", []) and sees(who, body):
+				who.set_meta("found", body)
+				who.interrupt()
+				break
+
+
+## Hikers, the ranger unless on the ladder, and whoever of a crew is searching. Not while they are with somebody already.
+func _has_eyes_open(who: Node3D) -> bool:
+	if who.has_meta("found") or not is_fine(who):
+		return false
+	return who._body.searching if who.has_meta("crew") else who.pose != "climb"
+
+
+## Whether somebody would notice a body from where they are, looking the way they do.
+func sees(who: Node3D, body: Node3D) -> bool:
+	var to := (body.global_position - who.global_position) * Vector3(1, 0, 1)
+	var far := to.length()
+	if far > (BY_DAY if home.outdoors.daylight() > 0.35 else BY_TORCH):
+		return false
+	if far > 2.0 and -who.global_basis.z.dot(to) < far * (0.0 if who._body.searching else 0.4):
+		return false
+	var from := Vector2(who.global_position.x, who.global_position.z)
+	return ["head", "hips"].any(func(joint: String) -> bool:
+		var at: Vector3 = body._body.where(joint)
+		return not home.woods.trunks.any(func(tree: Vector3) -> bool:
+			var middle := Vector2(tree.x, tree.y)
+			return Geometry2D.get_closest_point_to_segment(middle, from, Vector2(at.x, at.z)).distance_to(middle) < tree.z))
+
+
+## Still about, and unhurt.
+func is_fine(who: Variant) -> bool:
+	return is_instance_valid(who) and not who.has_meta("down") and not who.is_queued_for_deletion()
+
+
+## Whether there is still something they can do for whoever is down.
+func _matters(who: Variant, body: Variant) -> bool:
+	return is_fine(who) and is_instance_valid(body) and body.has_meta("down")
+
+
+# ---------- helping ----------
+## They can't believe it, run over, see how bad it is and ring 999. Then they wait there until somebody has taken over.
+func help(who: Node3D) -> void:
+	var body: Variant = who.get_meta("found")
+	var known: Array = who.get_meta("knows", [])
+	if is_instance_valid(body):
+		known = known + [body.get_instance_id()]
+	var pace: float = who.pace
+	who.pose = "stand"
+	if _matters(who, body) and get_parent().is_crew_near(body.global_position, COMING):
+		who.face(body.global_position)
+		await who.stay(randf_range(3, 7))  # somebody is seeing to them, so they have a look and turn back
+	else:
+		await go_and_see(who, body)
+		await _ring(who, body)
+		await wait_with(who, body)
+	if is_fine(who):
+		who.pace = pace
+		who.pose = "stand"
+		who.set_meta("knows", known)
+		who.remove_meta("found")
+		who.remove_meta("spot")
+
+
+## Run over and kneel down beside them, once it looks safe.
+func go_and_see(who: Node3D, body: Variant) -> void:
+	if _matters(who, body):
+		who.face(body.global_position)
+		await who.stay(randf_range(0.8, 1.6))
+	while _matters(who, body) and _is_dangerous(body):
+		who.face(body.global_position)
+		await who.stay(0.5)
+	who.pace = maxf(who.pace, RUN)
+	for attempt in 3:
+		if not _matters(who, body):
+			return
+		var spot := _beside(who, body)
+		who.set_meta("spot", spot)
+		if await who.walk_to(spot):
+			break
+	if _matters(who, body):
+		who.face(body._body.where("chest"))
+		who.pose = "kneel"
+		await who.stay(randf_range(3, 6))
+
+
+func _is_dangerous(body: Node3D) -> bool:
+	var it: Node3D = get_parent().creature
+	return it.visible and it.global_position.distance_to(body.global_position) < TOO_CLOSE
+
+
+## Only the first of them rings, and they stay on the line for a while.
+func _ring(who: Node3D, body: Variant) -> void:
+	if not _matters(who, body) or body.has_meta("rung"):
+		return
+	body.set_meta("rung", true)
+	who._body.calling = true
+	await who.stay(randf_range(5, 9))
+	if _matters(who, body):
+		for service: String in ["ambulance", "police"]:
+			if get_parent().tell(service, body):
+				home.report("emergency_call", {"service": service, "reason": "Somebody is lying here, badly hurt", "by": "phone"}.merged(get_parent().place_of(body)), true)
+		await who.stay(randf_range(6, 12))
+	if is_instance_valid(who):
+		who._body.calling = false
+
+
+## Kneel with them, get up now and then to look out for help, and keep out of its way when it comes.
+func wait_with(who: Node3D, body: Variant) -> void:
+	var left := PATIENCE
+	var change := randf_range(6, 14)
+	while _matters(who, body) and left > 0.0 and not get_parent().is_crew_near(body.global_position, COMING, "ambulance"):
+		change -= 0.5
+		left -= 0.5
+		if change <= 0.0:
+			change = randf_range(8, 18)
+			var looks_out: bool = who.pose == "kneel"
+			who.pose = "stand" if looks_out else "kneel"
+			who._body.searching = looks_out
+			who.face(get_parent().way_out(who.global_position)[8] if looks_out else body._body.where("chest"))
+		await who.stay(0.5)
+	if not is_fine(who):
+		return
+	who._body.searching = false
+	who.pose = "stand"
+	if _matters(who, body) and left > 0.0:
+		var spot := _aside(who, body)
+		who.set_meta("spot", spot)
+		await who.walk_to(spot)
+	var place := who.global_position
+	while _matters(who, body) and left > 0.0:
+		place = body.global_position
+		who.face(place)
+		await who.stay(1.0)
+		left -= 1.0
+	for i in 60:  # they see them off
+		if not is_fine(who) or not get_parent().is_crew_near(place, COMING, "ambulance"):
+			break
+		await who.stay(1.0)
+
+
+# ---------- where to be ----------
+## Next to their chest on either side, or at their head.
+func _beside(who: Node3D, body: Node3D) -> Vector3:
+	var chest: Vector3 = body._body.where("chest")
+	var up: Vector3 = ((chest - body._body.where("hips")) * Vector3(1, 0, 1)).normalized()
+	var side := up.cross(Vector3.UP)
+	return _best(who, [chest + side * 0.74, chest - side * 0.74, chest + up * 1.15], 0.95)
+
+
+## Off the trail and away from where the crew comes along, with a view of what is going on.
+func _aside(who: Node3D, body: Node3D) -> Vector3:
+	var at := body.global_position
+	var trail: Array = home.woods.trail
+	var spots: Array = range(16).map(func(i: int) -> Vector3: return at + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16.0) * ASIDE)
+	var clear := spots.filter(func(spot: Vector3) -> bool:
+		return trail.all(func(point: Vector3) -> bool: return Vector2(point.x - spot.x, point.z - spot.z).length() > 1.5))
+	return _best(who, clear if clear else spots, 1.3)
+
+
+## The closest of these places that isn't inside a tree and leaves everybody else enough room.
+func _best(who: Node3D, spots: Array, apart: float) -> Vector3:
+	var best: Vector3 = spots[0]
+	var least := INF
+	for spot: Vector3 in spots:
+		var cost := spot.distance_to(who.global_position)
+		if not home.navigation.is_free(home.navigation.cell_of(spot), Navigation.PERSON):
+			cost += 50.0
+		for other: Node3D in home.living():
+			if other != who:
+				var theirs: Vector3 = other.get_meta("spot", other.global_position)
+				cost += 30.0 * maxf(0.0, apart - Vector2(theirs.x - spot.x, theirs.z - spot.z).length())
+		if cost < least:
+			least = cost
+			best = spot
+	return best

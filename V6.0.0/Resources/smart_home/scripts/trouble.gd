@@ -194,7 +194,7 @@ func _parcel_thief() -> void:
 
 # ---------- help ----------
 ## Sends a vehicle and somebody to the door. False if that service is already out.
-func send_help(service: String) -> bool:
+func send_help(service: String, _reason := "") -> bool:
 	if home.has_node("Responder_" + service):
 		return false
 	var vehicle := StaticBody3D.new()

@@ -5,6 +5,7 @@ const Navigation := preload("res://scripts/navigation.gd")
 const Town := preload("res://scripts/trouble.gd")
 const Creature := preload("res://scripts/creature.gd")
 const Stretcher := preload("res://scripts/stretcher.gd")
+const Witnesses := preload("res://scripts/witnesses.gd")
 const KINDS := {"skinwalker": "The Skinwalker"}
 const HURRY := 1.75
 ## How many points of the trail one of a crew walks behind the other.
@@ -12,12 +13,15 @@ const BEHIND := 5
 
 var home: Node3D
 var creature: Node3D
+var witnesses: Node
 var _out := {}  # services that have been sent for
 
 
 func _ready() -> void:
 	creature = Creature.new()
 	add_child(creature)
+	witnesses = Witnesses.new()
+	add_child(witnesses)
 
 
 func start(kind: String) -> void:
@@ -28,14 +32,61 @@ func start(kind: String) -> void:
 	creature.summon(home)
 
 
+# ---------- who is down ----------
+func down() -> Array:
+	return home.living().filter(func(b: Node) -> bool: return b.has_meta("down") and not b.is_queued_for_deletion())
+
+
+## The area a body is in, or the closest one.
+func place_of(body: Node3D) -> Dictionary:
+	var area: String = home.room_at(body.global_position)
+	if area:
+		return {"room": area}
+	var areas: Array = home.CAMERAS.keys()
+	areas.sort_custom(func(a: String, b: String) -> bool: return _far_from(a, body) < _far_from(b, body))
+	return {"near": areas[0]}
+
+
+func _far_from(area: String, body: Node3D) -> float:
+	var at: Vector3 = home.CAMERAS[area][1]
+	return Vector2(at.x - body.global_position.x, at.z - body.global_position.z).length()
+
+
+## Who a call is about: somebody close to the area it names, or else the first nobody has rung about yet.
+func _meant(reason: String) -> Node3D:
+	var all := down()
+	for area: String in home.CAMERAS:
+		if area.replace("_", " ") in reason.to_lower().replace("_", " "):
+			var close := all.filter(func(b: Node3D) -> bool: return _far_from(area, b) < 15.0)
+			if close:
+				close.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _far_from(area, a) < _far_from(area, b))
+				return close[0]
+	var news := all.filter(func(b: Node3D) -> bool: return not b.has_meta("reported"))
+	return news[0] if news else (all[0] if all else null)
+
+
 # ---------- help ----------
-## Sends a crew of two in along the trail. False if that service is already out.
-func send_help(service: String) -> bool:
+## Somebody rings and says what is the matter. False if that service knew already.
+func send_help(service: String, reason := "") -> bool:
+	return tell(service, _meant(reason))
+
+
+## Sends a crew of two in along the trail to whoever is down. False if that service knew already.
+func tell(service: String, body: Node3D) -> bool:
+	var is_news := body != null and not body.has_meta("reported")
+	if body != null:
+		body.set_meta("reported", true)
 	if _out.has(service):
-		return false
+		return is_news and service == "ambulance"
 	_out[service] = true
 	_attend(service)
 	return true
+
+
+## Whether anybody on duty is this close to a place.
+func is_crew_near(at: Vector3, near: float, service := "") -> bool:
+	return home.living().any(func(b: Node3D) -> bool:
+		return b.has_meta("duty") and (service == "" or b.get_meta("duty") == service) and b.global_position.distance_to(at) < near)
 
 
 func _attend(service: String) -> void:
@@ -46,19 +97,16 @@ func _attend(service: String) -> void:
 	for i in 2:
 		var helper: Node3D = home.welcome("person", looks.who, home.woods.access[BEHIND * (1 - i)], home.stranger(looks.wears))
 		helper.set_meta("crew", true)
+		helper.set_meta("duty", service)
 		helper.pace = HURRY
 		crew.append(helper)
 	var outcome: String = await call("_help_from_" + service, crew)
 	home.report("emergency_help", {"service": service, "outcome": outcome}, true)
 	if service != "ambulance":
-		await _all_go(crew, func(helper: Node3D) -> Array: return _way_out(helper.global_position))
+		await _all_go(crew, func(helper: Node3D) -> Array: return way_out(helper.global_position))
 	for helper in crew:
 		helper.queue_free()
 	_out.erase(service)
-
-
-func _down() -> Node3D:
-	return home.living().filter(func(b: Node) -> bool: return b.has_meta("down") and not b.is_queued_for_deletion()).pop_front()
 
 
 ## Which point of the trail is closest.
@@ -82,7 +130,7 @@ func _way_in(to: Vector3) -> Array:
 	return home.woods.access + along
 
 
-func _way_out(from: Vector3) -> Array:
+func way_out(from: Vector3) -> Array:
 	var way := _way_in(from)
 	way.reverse()
 	return way
@@ -152,7 +200,7 @@ func _help_from_ambulance(crew: Array[Node3D]) -> String:
 	home.add_child(stretcher)
 	_bearing(crew, true)
 	stretcher.in_hands(crew)
-	var patient := _down()
+	var patient: Node3D = down().pop_front()
 	var way := _way_in(patient.global_position if patient else home.woods.trail[0])
 	var place := _alongside(patient) if patient else _on_the_ground(way[-6], (way[-8] - way[-5]).normalized())
 	var ends := [place * Vector3(0, 0, -Stretcher.REACH), place * Vector3(0, 0, Stretcher.REACH)]
@@ -179,7 +227,7 @@ func _help_from_ambulance(crew: Array[Node3D]) -> String:
 		by_the_head.pose = "phone"
 		await by_the_head.stay(9.0)
 	await _all_go(crew, func(helper: Node3D) -> Array: return [ends[0] if helper == by_the_feet else ends[1]])
-	var out := _way_out(place.origin)
+	var out := way_out(place.origin)
 	var further: Vector3 = out[mini(8, out.size() - 1)]
 	var leads := by_the_feet if ends[0].distance_to(further) < ends[1].distance_to(further) else by_the_head
 	for helper in crew:
@@ -207,7 +255,7 @@ func _see_to(patient: Node3D, place: Transform3D, by_the_feet: Node3D, by_the_he
 
 ## They look after the place until whoever is down has been taken away, or else walk all the way round.
 func _help_from_police(crew: Array[Node3D]) -> String:
-	var body := _down()
+	var body: Node3D = down().pop_front()
 	if body == null:
 		await _one_behind_the_other(crew[0], crew[1], home.woods.access.slice(BEHIND + 1) + home.woods.trail)
 		return "searched_nobody_found"
