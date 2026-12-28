@@ -10,7 +10,7 @@ const RED := Color("ff7d6e")
 const MOST_ROWS := 60
 const MOST_EVENTS := 40
 const SPEEDS := {"1×": 1.0, "5×": 5.0, "20×": 20.0}
-const KEYS := "WASD fly, Q and E down and up, right mouse look\nClick to use, drag to move, wheel to turn\nF walk through the house, Tab hide panels"
+const KEYS := "WASD fly, Q and E down and up, right mouse look\nClick to use, drag to move, wheel to turn\nF walk around, Tab hide panels"
 
 var home: Node3D
 var spectator: Node3D
@@ -155,7 +155,7 @@ func _scroll(parent: Control, share: float) -> VBoxContainer:
 
 # ---------- meddling ----------
 func _build_controls(column: VBoxContainer) -> void:
-	_text(column, "Home", 16, PALE)
+	_text(column, home.called(), 16, PALE)
 	var line := HBoxContainer.new()
 	column.add_child(line)
 	_dot = _circle(line, GREY)
@@ -217,7 +217,7 @@ func _add_thing(kind: String) -> void:
 func _build_monitor(column: VBoxContainer) -> void:
 	_text(column, "What Claude does", 16, PALE)
 	_commands = _scroll(column, 3.0)
-	_heading(column, "What happens in the house")
+	_heading(column, "What happens")
 	_events = _scroll(column, 1.0)
 
 

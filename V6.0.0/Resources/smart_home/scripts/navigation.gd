@@ -26,11 +26,17 @@ func refresh() -> int:
 	for piece: Node3D in get_tree().get_nodes_in_group("furniture"):
 		facts.append(piece.global_transform)
 	var fingerprint := hash(facts)
-	if fingerprint != _seen or _maps.is_empty():
+	if fingerprint != _seen or version == 0:
 		_seen = fingerprint
 		version += 1
-		_maps = {ROBOT: _draw(ROBOT), PERSON: _draw(PERSON)}
+		_maps = {}
 	return version
+
+
+func _map(who: int) -> AStarGrid2D:
+	if not _maps.has(who):
+		_maps[who] = _draw(who)
+	return _maps[who]
 
 
 func _draw(who: int) -> AStarGrid2D:
@@ -56,7 +62,19 @@ func _draw(who: int) -> AStarGrid2D:
 		elif who == PERSON and not door.locked:
 			continue  # they will open it when they get there
 		_block(map, leaf, Vector3(door.width / 2, 0, 0), Vector2(door.width / 2, 0.03), spare)
+	for thing: Vector3 in home.obstacles():
+		_block_round(map, Vector2(thing.x, thing.y), thing.z + spare)
 	return map
+
+
+## Mark everything this close to a point as solid.
+func _block_round(map: AStarGrid2D, middle: Vector2, away: float) -> void:
+	var low := cell_at(middle - Vector2(away, away)).max(Vector2i.ZERO)
+	var high := cell_at(middle + Vector2(away, away)).min(map.region.end - Vector2i.ONE)
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			if _middle_of(Vector2i(x, y)).distance_to(middle) < away:
+				map.set_point_solid(Vector2i(x, y))
 
 
 ## Mark a turned rectangle, and `spare` around it, as solid.
@@ -97,7 +115,7 @@ func point_of(cell: Vector2i) -> Vector3:
 
 
 func is_free(cell: Vector2i, who: int) -> bool:
-	return _is_free(_maps[who], cell)
+	return _is_free(_map(who), cell)
 
 
 func _is_free(map: AStarGrid2D, cell: Vector2i) -> bool:
@@ -118,7 +136,7 @@ func somewhere(room: Node3D, who: int) -> Vector3:
 ## The closest place to a point where somebody can stand.
 func closest(point: Vector3, who: int) -> Vector3:
 	refresh()
-	var cell := _free_cell(_maps[who], point)
+	var cell := _free_cell(_map(who), point)
 	return point if cell == NOWHERE or cell == cell_of(point) else point_of(cell)
 
 
@@ -148,7 +166,7 @@ func _free_cell(map: AStarGrid2D, point: Vector3) -> Vector2i:
 ## Corners to walk to, one after the other. Empty if there is no way.
 func path(from: Vector3, to: Vector3, who: int) -> PackedVector3Array:
 	refresh()
-	var map: AStarGrid2D = _maps[who]
+	var map := _map(who)
 	var start := _free_cell(map, from)
 	var end := _free_cell(map, to)
 	if start == NOWHERE or end == NOWHERE:
@@ -184,7 +202,7 @@ func _is_clear(map: AStarGrid2D, from: Vector2, to: Vector2, avoid: Dictionary) 
 ## Every cell a robot can get to from here.
 func reachable(from: Vector3) -> Dictionary:
 	refresh()
-	var map: AStarGrid2D = _maps[ROBOT]
+	var map := _map(ROBOT)
 	var start := _free_cell(map, from)
 	var found := {}
 	if start == NOWHERE:
@@ -205,7 +223,7 @@ func reachable(from: Vector3) -> Dictionary:
 ## The way to the closest of the wanted cells, carrying straight on where there's a choice.
 func to_closest(from: Vector3, heading: Vector3, wanted: Dictionary, avoid: Dictionary) -> PackedVector3Array:
 	refresh()
-	var map: AStarGrid2D = _maps[ROBOT]
+	var map := _map(ROBOT)
 	var start := _free_cell(map, from)
 	if start == NOWHERE:
 		return []

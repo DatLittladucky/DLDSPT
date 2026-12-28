@@ -131,8 +131,12 @@ class Maker:
         return dict(at=at, pull=pull / np.maximum(pull.sum(1, keepdims=True), 1e-9), verts=verts, places=places, uvs=d["uvs"].reshape(-1, 2).astype(float), hides=d["deleteVerts"].astype(int))
 
     # ---------- standing at ease ----------
-    def relax(self, joints):
-        """How each bone turns, and where to, to let the arms hang from the pose the body was sculpted in."""
+    def relax(self, joints, stretch=None, curl=1.0):
+        """How each bone turns, and where to, to let the arms hang from the pose the body was sculpted in.
+
+        `stretch` can say how much longer and thicker a bone gets, for what isn't a person, and `curl` how far
+        the fingers bend.
+        """
         turn = {b: np.eye(3) for b in self.order}
         head = lambda b: joints[self.bones[b]["head"]]
         for side, x in ((".L", 1), (".R", -1)):
@@ -158,21 +162,27 @@ class Maker:
                 bend = np.cross(before @ (head(f"finger{finger}-2{side}") - head(f"finger{finger}-1{side}")), before @ (head("finger5-1" + side) - head("finger2-1" + side)))
                 knuckle = np.cross(bend, before @ (head(f"finger{finger}-2{side}") - head(f"finger{finger}-1{side}")))
                 for part, angle in (("1", 20), ("2", 34), ("3", 22)):
-                    turn[f"finger{finger}-{part}{side}"] = about(knuckle * x, np.radians(angle + 3 * int(finger)))
+                    turn[f"finger{finger}-{part}{side}"] = about(knuckle * x, np.radians(angle + 3 * int(finger)) * curl)
             # Feet under the hips, toes a little out.
             thigh = head("foot" + side) - head("upperleg01" + side)
             turn["upperleg01" + side] = about((0, 1, 0), x * np.radians(3)) @ from_to(thigh, np.array([-x * 0.004, -1, thigh[2] / -thigh[1]]))
             turn["foot" + side] = np.linalg.inv(from_to(thigh, np.array([-x * 0.004, -1, thigh[2] / -thigh[1]])))
         # Each turn adds to those before it, down the arm.
-        total, moved = {}, {}
+        total, moved, shaped = {}, {}, {}
         for bone in self.order_down():
             parent = self.bones[bone]["parent"]
             if parent is None:
                 total[bone], moved[bone] = turn[bone], head(bone)
             else:
                 total[bone] = turn[bone] @ total[parent]
-                moved[bone] = moved[parent] + total[parent] @ (head(bone) - head(parent))
-        return total, moved, {b: head(b) for b in self.order}
+                moved[bone] = moved[parent] + shaped[parent] @ (head(bone) - head(parent))
+            shaped[bone] = total[bone]
+            if stretch and stretch(bone):
+                longer, thicker = stretch(bone)
+                along = joints[self.bones[bone]["tail"]] - head(bone)
+                along /= max(np.linalg.norm(along), 1e-9)
+                shaped[bone] = total[bone] @ (np.eye(3) * thicker + np.outer(along, along) * (longer - thicker))
+        return shaped, moved, {b: head(b) for b in self.order}
 
     def order_down(self):
         done, left = [], list(self.order)

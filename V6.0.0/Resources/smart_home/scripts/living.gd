@@ -42,6 +42,8 @@ var carried := false:
 	set(value):
 		carried = value
 		interrupt()
+## How fast they walk when nothing is the matter, in metres per second.
+var pace := 0.95
 ## Runs away when a light comes on where they are.
 var skittish := false
 var scared := false
@@ -128,11 +130,22 @@ func interrupt() -> void:
 # ---------- things they can do ----------
 ## Walk there, opening doors on the way. Returns whether they made it.
 func walk_to(target: Vector3) -> bool:
+	return await _walk([], target)
+
+
+## Walk a way that is already known, such as a trail. Returns whether they made it to the end.
+func walk_along(way: PackedVector3Array) -> bool:
+	return await _walk(way, Vector3.INF)
+
+
+func _walk(way: PackedVector3Array, target: Vector3) -> bool:
 	var before := _interruptions
 	await _get_up()
-	var way: PackedVector3Array = home.navigation.path(global_position, target, walker())
+	var finds_the_way := target != Vector3.INF
+	if finds_the_way:
+		way = home.navigation.path(global_position, target, walker())
 	var version: int = home.navigation.version
-	var speed := 2.4 if scared else (0.95 if is_person() else 1.05)
+	var speed := 2.4 if scared else (pace if is_person() else pace * 1.1)
 	var look_again := 0.5
 	var held_up := 0.0
 	var arrived := not way.is_empty()
@@ -142,7 +155,7 @@ func walk_to(target: Vector3) -> bool:
 			arrived = false
 			break
 		look_again -= delta
-		if look_again <= 0.0:
+		if look_again <= 0.0 and finds_the_way:
 			look_again = 0.5
 			if home.navigation.refresh() != version:
 				version = home.navigation.version
@@ -167,10 +180,13 @@ func walk_to(target: Vector3) -> bool:
 		_trail_mud(speed * delta)
 		var to := way[0] - global_position
 		to.y = 0.0
-		if to.length() < 0.03:
+		while to.length() < 0.03 and way.size() > 1:
 			way.remove_at(0)
-			continue
+			to = (way[0] - global_position) * Vector3(1, 0, 1)
+		if to.length() < 0.03:
+			break
 		global_position += to.limit_length(speed * delta)
+		global_position.y = home.ground(global_position)
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-10.0 * delta))
 	_body.walking = 0.0
 	return arrived
@@ -262,7 +278,7 @@ func _glide(to: Vector3, facing: float) -> void:
 	while part < 1.0 and not carried:
 		part = minf(1.0, part + (await tick) * 1.8)
 		var here := from.lerp(Vector2(to.x, to.z), part)
-		global_position = Vector3(here.x, 0, here.y)
+		global_position = Vector3(here.x, home.ground(global_position), here.y)
 		rotation.y = lerp_angle(turned, facing, part)
 
 
@@ -295,7 +311,7 @@ func put_down(at: Vector3) -> void:
 		_spot.erase("taken")
 		_spot = {}
 	pose = "stand"
-	global_position = Vector3(at.x, 0, at.z)
+	global_position = Vector3(at.x, home.ground(at), at.z)
 	carried = false
 
 

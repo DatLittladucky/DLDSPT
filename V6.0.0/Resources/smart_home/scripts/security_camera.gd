@@ -21,6 +21,12 @@ const TOO_DARK := 0.14
 const GLARE := 0.04
 const WHITE := 216
 const DARKEST_EXPOSURE := 0.1
+## How much longer the shutter can stay open than on an ordinary day, and the mean brightness below which it does.
+const LONGEST_EXPOSURE := 4.5
+const DIM := 0.36
+## The same when it lights the scene itself.
+const LONGEST_AT_NIGHT := 4.5
+const DIM_AT_NIGHT := 0.31
 ## Moments before the picture, in seconds, that a moving body still leaves on it.
 const SHUTTER := [0.045, 0.022, 0.0]
 
@@ -34,6 +40,8 @@ var shadow_size := 4096
 @export_range(-85, 30) var tilt := -25.0
 @export_range(1, 6) var zoom := 1.0
 @export_enum("auto", "on", "off") var night_vision := "auto"
+## How strong its infrared LEDs are. Outdoors there are no walls to throw the light back, so it takes more of them.
+@export var leds := 1.0
 
 ## Printed on the picture. The house sets it from its own clock.
 var clock := func() -> String: return Time.get_datetime_string_from_system(false, true)
@@ -49,6 +57,7 @@ var _filter: ColorRect
 var _caption: Label
 var _busy := false
 var _exposure := 1.0
+var _right := {false: 1.0, true: 1.0}  # the exposure that was right last time, without and with night vision
 var _seed := 0.0
 
 
@@ -85,7 +94,6 @@ func _build_eye() -> void:
 	_eye = Camera3D.new()
 	_eye.near = 0.03
 	_eye.far = 200.0
-	_eye.attributes = CameraAttributesPractical.new()
 	_screen.add_child(_eye)
 	_eye.current = true
 
@@ -97,11 +105,12 @@ func _build_eye() -> void:
 	_night.sky.sky_material = light
 	_night.sky.radiance_size = Sky.RADIANCE_SIZE_64
 	_night.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_night.ambient_light_energy = 0.9
+	_night.background_energy_multiplier = leds
+	light.set_shader_parameter("leds", leds)
 	_night.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_night.fog_enabled = true
 	_night.fog_light_color = Color.BLACK
-	_night.fog_density = 0.07
+	_night.fog_density = 0.07 + 0.012 * (leds - 1.0)
 	_night.fog_sky_affect = 0.0
 
 	var paper := CanvasLayer.new()
@@ -227,12 +236,13 @@ func snapshot(mode: String) -> Dictionary:
 	_recording.emission = Color.RED
 	_seed = randf() * 100.0
 	var night := mode == "on"
-	var image: Image = await _expose(night, 1.0)
-	if mode == "auto" and _mean_light(image) < TOO_DARK:
+	_exposure = _right[night]
+	var image: Image = await _expose(night, _exposure)
+	if mode == "auto" and is_too_dark(_mean_light(image), _exposure):
 		night = true
-		image = await _expose(night, 1.0)
-	if not night and _highlights(image) > WHITE:
-		image = await _close_shutter(image)
+		_exposure = _right[night]
+		image = await _expose(night, _exposure)
+	image = await _settle(image, night)
 	var moving := movers()
 	if moving:
 		image = await _smear(night, moving)
@@ -242,20 +252,29 @@ func snapshot(mode: String) -> Dictionary:
 	return {"image": image, "night_vision": night, "moving": not moving.is_empty()}
 
 
-## Let in less light until the bright spots are no longer plain white. Steps alone would make the picture jump
-## whenever the light is close to one, so it settles between the last two.
-func _close_shutter(image: Image) -> Image:
-	var exposure := 1.0
-	var highlights := _highlights(image)
-	var before := Vector2.ZERO
-	while highlights > WHITE and exposure > DARKEST_EXPOSURE:
-		before = Vector2(highlights, exposure)
-		exposure = maxf(exposure * 0.6, DARKEST_EXPOSURE)
-		image = await _expose(false, exposure)
-		highlights = _highlights(image)
-	if highlights > WHITE:
-		return image
-	return await _expose(false, remap(WHITE, highlights, before.x, exposure, before.y))
+## What to try after a picture this bright (0 to 1) with highlights like these (0 to 255): long enough that it isn't dim,
+## but never so long that the bright spots turn plain white. Twice the light makes a picture about 1.37 times as bright.
+static func next_exposure(mean: float, highlights: int, exposure: float, night := false) -> float:
+	var enough := exposure * pow((DIM_AT_NIGHT if night else DIM) / maxf(mean, 0.01), 2.2)
+	var too_much := exposure * (0.6 if highlights > WHITE + 8 else pow((WHITE - 2.0) / maxf(highlights, 1.0), 2.2))
+	return clampf(minf(maxf(1.0, enough), too_much), DARKEST_EXPOSURE, LONGEST_AT_NIGHT if night else LONGEST_EXPOSURE)
+
+
+## Whether it's so dark that only night vision helps, whatever the exposure has made of it.
+static func is_too_dark(mean: float, exposure: float) -> bool:
+	return mean / pow(exposure, 0.4545) < TOO_DARK
+
+
+## Take it again until the light is right. The next picture starts from there, so most of them take one go.
+func _settle(image: Image, night: bool) -> Image:
+	for attempt in 6:
+		var better := next_exposure(_mean_light(image), _highlights(image), _exposure, night)
+		if absf(better / _exposure - 1.0) < 0.06:
+			break
+		_exposure = better
+		image = await _expose(night, better)
+	_right[night] = _exposure
+	return image
 
 
 func _aim_eye() -> void:
@@ -263,20 +282,34 @@ func _aim_eye() -> void:
 	_eye.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(WIDE_ANGLE) / 2.0) / _aim.z))
 
 
-func _expose(night: bool, exposure: float) -> Image:
+## Get ready for a picture.
+func _tune(night: bool, exposure: float) -> void:
 	_aim_eye()
-	_exposure = exposure
-	_eye.attributes.exposure_multiplier = exposure
+	_eye.set_cull_mask_value(20, night)  # Layers.SEE_INFRARED
 	_eye.environment = _night if night else null
+	var world := _eye.get_world_3d().environment
+	if not night and world and not is_equal_approx(exposure, world.tonemap_exposure):
+		_eye.environment = world.duplicate()
+	if _eye.environment:
+		_eye.environment.tonemap_exposure = exposure
 	_night.sky.sky_material.set_shader_parameter("toward_camera", _eye.global_basis.z + Vector3(0, 0.35, 0))
 	_filter.material.set_shader_parameter("infrared", night)
 	_filter.material.set_shader_parameter("noise_seed", _seed)
 	var tint := cast(Time.get_ticks_msec() / 1000.0)
 	_filter.material.set_shader_parameter("cast", Vector3(tint.r, tint.g, tint.b))
 	_caption.text = "%s   %s%s" % [id.to_upper().replace("_", " "), clock.call(), "   IR" if night else ""]
+
+
+## Shadows, and trees that are as detailed as it can see, but only while it takes a picture.
+func _everything_sharp(on: bool) -> void:
+	get_tree().call_group("sunlit", "for_picture", on, room if cheap and on else "", _aim.z)
+
+
+func _expose(night: bool, exposure: float) -> Image:
+	_tune(night, exposure)
 	# Sharp shadow maps are big, so each camera only holds them while it needs them.
 	_screen.positional_shadow_atlas_size = shadow_size
-	get_tree().call_group("sunlit", "for_picture", true, room if cheap else "")
+	_everything_sharp(true)
 	# Redrawing your window in the same frame doubles the work, so on a slow computer it holds still for it.
 	var window := get_tree().root.get_viewport_rid()
 	if cheap:
@@ -287,7 +320,7 @@ func _expose(night: bool, exposure: float) -> Image:
 	else:
 		RenderingServer.force_draw(false)  # minimised: nothing gets drawn unless we insist
 	_screen.positional_shadow_atlas_size = 0
-	get_tree().call_group("sunlit", "for_picture", false, "")
+	_everything_sharp(false)
 	if cheap:
 		RenderingServer.viewport_set_update_mode(window, RenderingServer.VIEWPORT_UPDATE_WHEN_VISIBLE)
 	return _screen.get_texture().get_image()

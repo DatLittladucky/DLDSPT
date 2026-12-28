@@ -37,7 +37,7 @@ func _ready() -> void:
 	_home.happened.connect(func(event: String, data: Dictionary, alert: bool) -> void:
 		if alert:
 			_write("happened", event, data, true))
-	var spectator := _home.get_node_or_null("Spectator")
+	var spectator: Node3D = _home.eyes
 	if not free and spectator != null and spectator.panel != null:
 		spectator.panel.visible = false  # Tab brings it back
 

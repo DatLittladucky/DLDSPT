@@ -3,12 +3,22 @@ extends "res://scripts/home.gd"
 
 const Room := preload("res://scripts/room.gd")
 const Camera := preload("res://scripts/security_camera.gd")
+const Woods := preload("res://scripts/woods.gd")
+const Campfire := preload("res://scripts/campfire.gd")
 
 const PLACE := "Ryburn Woods, near Manchester, UK"
+# tools/woods.py reads the places below, and shapes the land and plants the trees around them. After changing one,
+# make the woods again: assets/CREDITS.md says how.
+
 ## The trail goes round through these.
 const TRAIL: Array[Vector3] = [Vector3(-22, 0, 20), Vector3(-10, 0, 14), Vector3(-2, 0, 16), Vector3(10, 0, 12), Vector3(18, 0, 2),
 	Vector3(12, 0, -10), Vector3(0, 0, -16), Vector3(-14, 0, -12), Vector3(-19, 0, 2), Vector3(-22, 0, 20)]
-## Each camera's name, where its post stands and what it looks at.
+## The way in, from where people park to the start of the trail.
+const ACCESS: Array[Vector3] = [Vector3(-34, 0, 46), Vector3(-29.5, 0, 36), Vector3(-26.5, 0, 28), Vector3(-22, 0, 20)]
+## Where the creek comes from and goes to. It runs through a ford near the creek camera, and under the footbridge.
+const CREEK: Array[Vector3] = [Vector3(100, 0, 6), Vector3(60, 0, 1), Vector3(38, 0, -1.5), Vector3(27, 0, -2.5), Vector3(21, 0, -0.4), Vector3(16.6, 0, -0.9),
+	Vector3(13, 0, 2.5), Vector3(9, 0, 6.5), Vector3(4.6, 0, 9.4), Vector3(1.2, 0, 12.2), Vector3(-1, 0, 15.7), Vector3(-2.6, 0, 19), Vector3(-6, 0, 25), Vector3(-9, 0, 37), Vector3(-14, 0, 60), Vector3(-20, 0, 100)]
+## Each camera's name, where its post stands, how high up it is and what it looks at.
 const CAMERAS := {
 	"trailhead": [Vector3(-23, 2.6, 24), Vector3(-17, 0, 17)],
 	"footbridge": [Vector3(-7, 2.6, 19), Vector3(-1, 0, 15)],
@@ -19,9 +29,19 @@ const CAMERAS := {
 	"scout_tower": [Vector3(7.0, 6.2, -6.0), Vector3(14, 0, -12)],
 }
 const TOWER := Vector3(5, 0, -4)
-const DECK := 4.6
+const CAMP := Vector3(-2, 0, 1)
+const OAK := Vector3(-14, 0, -1.4)
+const SIGN := Vector3(-19.4, 0, 15.6)
+const BENCH := Vector3(-14.2, 0, 17.6)
+const TENT := Vector3(-4.7, 0, -0.6)
+## Coats and hats for a cold day out.
+const COATS := ["7d2f2a", "2f4a63", "3c5a3a", "b5762c", "4a4a50", "5b3a5e", "1f2a3a", "a03a34"]
+const HATS := ["2a2d33", "6b2a2a", "3a4a5e", "8a7a5a", "44503a"]
+const PACKS := ["2f3338", "3d4a34", "7a2a26", "27405a"]
+const HIKING := 1.3
 
 var scout: Node3D
+var woods: Node3D
 
 var _until_hiker := 5.0
 var _seen_in := {}  # area -> when movement was last reported there
@@ -29,6 +49,8 @@ var _seen_in := {}  # area -> when movement was last reported there
 
 func _enter_tree() -> void:
 	untouched = false  # the house's saved things are none of the woods' business
+	woods = Woods.new()
+	add_child(woods)
 	var areas := _group("Rooms")
 	var cameras_here := _group("Cameras")
 	for id: String in CAMERAS:
@@ -46,27 +68,33 @@ func _enter_tree() -> void:
 		camera.name = id.to_pascal_case() + "Camera"
 		camera.id = id
 		camera.room = id
-		camera.position = post
+		camera.leds = 2.4
+		camera.position = post + Vector3.UP * (woods.tower.y if id == "scout_tower" else woods.height(post))
 		camera.rotation.y = atan2(post.x - at.x, post.z - at.z)
-		camera.tilt = -rad_to_deg(atan((post.y - 0.6) / Vector2(at.x - post.x, at.z - post.z).length()))
+		var drop: float = camera.position.y - woods.height(at) - 0.6
+		camera.tilt = -rad_to_deg(atan(drop / Vector2(at.x - post.x, at.z - post.z).length()))
 		cameras_here.add_child(camera)
-		if id != "scout_tower":
-			Shapes.tube(self, 0.09, post.y, Vector3(post.x, post.y / 2, post.z), Color("4a3b2b"), 0.07)
-	_build_trail()
-	_build_trees()
-	_build_tower()
-	_build_camp()
+	var fire := Campfire.new()
+	fire.name = "Campfire"
+	fire.position = _on_land(CAMP)
+	add_child(fire)
+	var lantern := _lamp(woods.tower + Vector3(0, Woods.DECK + 1.85, 0), Color("ffc98a"), 7.0, 0.8)
+	lantern.add_to_group("lanterns")
 
 
 func _ready() -> void:
 	super()
-	scout = welcome("person", "Ranger", TOWER + Vector3(0, DECK, 0), {"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false,
-		"beard": true, "long_sleeves": true, "shirt": Color("4d5a34"), "trousers": Color("3a3527"), "extras": {"cap": Color("2f3a22")}})
-	scout.position.y = DECK
+	scout = welcome("person", "Ranger", woods.tower + Vector3(0.6, Woods.DECK, -0.6), {"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false,
+		"beard": true, "shirt": Color("46522f"), "trousers": Color("3a3527"), "extras": {"top": "jacket", "under": Color("2f3338"), "shoes": "leather", "cap": Color("2f3a22")}})
+	scout.pace = 1.15
 	_patrol()
-	var eyes := get_node_or_null("Spectator")
 	if eyes != null:
-		eyes.go_to(Vector3(-6, 24, 34), Vector3(0, 0, -2))
+		eyes.go_to(_on_land(Vector3(-11, 0, 9)) + Vector3.UP * 3.4, _on_land(CAMP) + Vector3.UP * 1.6)
+
+
+func _exit_tree() -> void:
+	super()
+	Woods.forget()
 
 
 func _group(called: String) -> Node3D:
@@ -74,6 +102,22 @@ func _group(called: String) -> Node3D:
 	group.name = called
 	add_child(group)
 	return group
+
+
+func _on_land(at: Vector3) -> Vector3:
+	return Vector3(at.x, woods.height(at), at.z)
+
+
+func called() -> String:
+	return PLACE.get_slice(",", 0)
+
+
+func ground(at: Vector3) -> float:
+	return woods.ground(at)
+
+
+func obstacles() -> Array:
+	return woods.trunks
 
 
 func _save() -> void:
@@ -88,51 +132,170 @@ func _get_home_status(args: Dictionary) -> Dictionary:
 	return answer
 
 
+# ---------- who is about ----------
 ## Whoever turns up walks the trail. Anything added with the panel does too.
 func welcome(kind: String, title: String, at: Vector3, looks := Living.random_looks(kind)) -> Node3D:
+	if kind == "person" and not looks.has("extras"):
+		looks = for_the_cold(looks)
 	var being := super(kind, title, at, looks)
 	being.obedient = true
+	if being.is_person():
+		being.pace = HIKING * randf_range(0.88, 1.1)
+		being._body.ground = ground
+		_give_torch(being)
 	if title == "Guest":
 		hike(being)
 	return being
 
 
-func hike(hiker: Node3D) -> void:
+## A light on their forehead, for after dark.
+func _give_torch(being: Node3D) -> void:
+	var torch := SpotLight3D.new()
+	torch.name = "Torch"
+	torch.light_color = Color("e8f0ff")
+	torch.light_energy = 2.4
+	torch.spot_range = 13.0
+	torch.spot_angle = 34.0
+	torch.spot_attenuation = 1.2
+	torch.position = Vector3(0, 0.14, -0.125)
+	torch.rotation.x = -0.2
+	Shapes.ball(torch, 0.014, Vector3.ZERO, Shapes.paint(Color("f4f8ff"), 4.0))
+	torch.add_to_group("torches")
+	torch.visible = false
+	being._body._joints.head.add_child(torch)
+
+
+## It comes off, and lies there shining at nothing.
+func drop_torch(being: Node3D) -> void:
+	for torch: Node3D in being.find_children("Torch", "SpotLight3D", true, false):
+		var at := being.global_position + Vector3(0.9, 0, 0).rotated(Vector3.UP, randf() * TAU)
+		torch.reparent(being)
+		torch.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(at.x, woods.height(at) + 0.07, at.z))
+
+
+## The same person, dressed for a winter's walk.
+static func for_the_cold(looks: Dictionary) -> Dictionary:
+	var on := {"top": "jacket", "under": Color(Living.SHIRTS.pick_random()), "shoes": "leather"}
+	if randf() < 0.55:
+		on.beanie = Color(HATS.pick_random())
+	if randf() < 0.6:
+		on.pack = Color(PACKS.pick_random())
+	if randf() < 0.4:
+		on.gloves = Color("1d1e21")
+	return looks.merged({"shirt": Color(COATS.pick_random()), "extras": on}, true)
+
+
+## All the way from outside, round the trail one way or the other, and out again.
+func _way_round(backwards: bool) -> Array:
+	var round_: Array = woods.trail.duplicate()
+	if backwards:
+		round_.reverse()
+	var out: Array = woods.access.duplicate()
+	out.reverse()
+	return woods.access + round_ + out
+
+
+## Joins the trail where it is closest, follows it all the way and leaves.
+func hike(hiker: Node3D, backwards := randf() < 0.5) -> void:
+	var way := _way_round(backwards)
 	var start := 0
-	for i in TRAIL.size():
-		if TRAIL[i].distance_to(hiker.global_position) < TRAIL[start].distance_to(hiker.global_position):
+	for i in way.size():
+		if way[i].distance_to(hiker.global_position) < way[start].distance_to(hiker.global_position):
 			start = i
-	for i in range(start, TRAIL.size()):
-		if not is_instance_valid(hiker) or hiker.has_meta("down"):
-			return
-		await hiker.walk_to(TRAIL[i])
+	if way[start].distance_to(hiker.global_position) > 1.0:
+		await hiker.walk_to(way[start])
+	while is_instance_valid(hiker) and not hiker.has_meta("down") and start < way.size():
+		# Every now and then they stop to look at something.
+		var next := mini(start + randi_range(30, 110), way.size())
+		await hiker.walk_along(PackedVector3Array(way.slice(start, next)))
+		start = next
+		if is_instance_valid(hiker) and not hiker.has_meta("down") and start < way.size() - 30:
+			hiker.pose = "phone" if randf() < 0.3 else "stand"
+			await hiker.stay(randf_range(3, 9))
 	if is_instance_valid(hiker) and not hiker.has_meta("down"):
 		hiker.queue_free()
 
 
-func new_hiker(from := 0) -> Node3D:
-	var hiker := welcome("person", "Hiker", TRAIL[from])
+## Somebody new, on their way in, or already so many steps along the trail.
+func new_hiker(along := -1) -> Node3D:
+	var at: Vector3 = woods.access[0] if along < 0 else woods.trail[along % woods.trail.size()]
+	var hiker := welcome("person", "Hiker", at)
 	hike(hiker)
 	return hiker
 
 
+## People out for a walk, not whoever has come to help.
 func hikers() -> Array:
-	return living().filter(func(b: Node) -> bool: return b != scout and not b.has_meta("down") and not b.is_queued_for_deletion())
+	return living().filter(func(b: Node) -> bool: return b != scout and not b.has_meta("down") and not b.has_meta("crew") and not b.is_queued_for_deletion())
 
 
-## The ranger watches from the tower, and now and then walks a round.
+## Whether somebody is up the tower, or on its ladder.
+func is_up(being: Node3D) -> bool:
+	return being.global_position.y - woods.height(being.global_position) > 1.2
+
+
+func _on_duty() -> bool:
+	return is_instance_valid(scout) and not scout.has_meta("down")
+
+
+## The ranger looks out from the tower, and now and then walks a round and sits by the fire.
 func _patrol() -> void:
-	while is_instance_valid(scout) and not scout.has_meta("down"):
-		await get_tree().create_timer(randf_range(60, 140), false, true).timeout
-		if not is_instance_valid(scout) or scout.has_meta("down"):
-			return
-		scout.global_position = TOWER + Vector3(0, 0, 2.2)  # down the ladder
-		for point: Vector3 in [TRAIL[3], TRAIL[4], TRAIL[5], TRAIL[6], TOWER + Vector3(0, 0, -2.5), TOWER + Vector3(0, 0, 2.2)]:
-			if scout.has_meta("down"):
+	while _on_duty():
+		for i in randi_range(4, 8):
+			var side := Vector3.FORWARD.rotated(Vector3.UP, randi() % 4 * PI / 2 + randf_range(-0.5, 0.5))
+			await scout.walk_along(PackedVector3Array([woods.tower + side * 1.05]))
+			if not _on_duty():
 				return
-			await scout.walk_to(point)
-		if not scout.has_meta("down"):
-			scout.global_position = TOWER + Vector3(0, DECK, 0)
+			scout.face(woods.tower + side * 5.0)
+			scout.pose = ["stand", "stand", "phone", "busy"].pick_random()
+			await scout.stay(randf_range(8, 24))
+			if not _on_duty():
+				return
+		await _climb(false)
+		if not _on_duty():
+			return
+		var onto: Vector3 = woods.trail[randi() % woods.trail.size()]
+		await scout.walk_to(onto)
+		if _on_duty():
+			var start: int = woods.trail.find(onto)
+			var round_: Array = woods.trail.slice(start) + woods.trail.slice(0, start)
+			await scout.walk_along(PackedVector3Array(round_.slice(0, randi_range(80, round_.size()))))
+		if _on_duty():
+			await scout.walk_to(CAMP + Vector3(1.2, 0, -1.2))
+		if _on_duty():
+			scout.face(CAMP)
+			scout.pose = "kneel"  # sees to the fire
+			await scout.stay(randf_range(10, 25))
+		if _on_duty():
+			await scout.walk_to(_foot_of_the_ladder())
+		if _on_duty():
+			await _climb(true)
+
+
+func _foot_of_the_ladder() -> Vector3:
+	return woods.tower + Vector3(0, 0, 2.75)
+
+
+## Up or down the ladder, which leans against the +Z side.
+func _climb(up: bool) -> void:
+	var foot := _foot_of_the_ladder()
+	foot.y = woods.height(foot)
+	var head: Vector3 = woods.tower + Vector3(0, Woods.DECK, 1.95)
+	var on_deck: Vector3 = woods.tower + Vector3(0, Woods.DECK, 1.0)
+	if not up:
+		await scout.walk_along(PackedVector3Array([on_deck]))
+	var from := foot if up else head
+	var to := head if up else foot
+	scout.face(scout.global_position + Vector3.FORWARD)
+	scout.pose = "climb"
+	var part := 0.0
+	while part < 1.0 and _on_duty():
+		scout.global_position = from.lerp(to, part)
+		part += (await scout.tick) * 0.42 / (head.y - foot.y)
+	if not _on_duty():
+		return
+	scout.pose = "stand"
+	scout.global_position = on_deck if up else foot
 
 
 func _physics_process(delta: float) -> void:
@@ -143,7 +306,7 @@ func _physics_process(delta: float) -> void:
 		if hikers().size() < 2:
 			new_hiker()
 	var now := Time.get_ticks_msec() / 1000.0
-	var moving: Array = living().filter(func(b: Node) -> bool: return not b.has_meta("down") and b.global_position.y < 1.0)
+	var moving: Array = living().filter(func(b: Node) -> bool: return not b.has_meta("down") and not is_up(b))
 	if trouble.creature.visible:
 		moving.append(trouble.creature)
 	for body: Node3D in moving:
@@ -151,107 +314,16 @@ func _physics_process(delta: float) -> void:
 		if area and now - _seen_in.get(area, -100.0) > 45.0:
 			_seen_in[area] = now
 			report("motion_detected", {"room": area})
+	var dark: bool = outdoors.daylight() < 0.35
+	for light: Node3D in get_tree().get_nodes_in_group("lanterns") + get_tree().get_nodes_in_group("torches"):
+		light.visible = dark
 
 
-# ---------- the woods themselves ----------
-func _build_trail() -> void:
-	for i in TRAIL.size() - 1:
-		var from := TRAIL[i]
-		var to := TRAIL[i + 1]
-		var piece := Shapes.slab(self, Vector3(1.7, 0.03, from.distance_to(to) + 0.9), (from + to) / 2 + Vector3(0, -0.035 + 0.001 * i, 0), Color("6b5339"))
-		piece.rotation.y = atan2(to.x - from.x, to.z - from.z)
-	# The footbridge over the creek.
-	for i in 9:
-		Shapes.box(self, Vector3(2.0, 0.06, 0.28), Vector3(-1.0, 0.02, 14.4 + i * 0.32), Color("5d4630"))
-	Shapes.slab(self, Vector3(60, 0.02, 1.6), Vector3(0, -0.033, 15.7), Color("1d2b2c"))
-
-
-func _near_trail(spot: Vector3, clear: float) -> bool:
-	for i in TRAIL.size() - 1:
-		if Geometry3D.get_closest_point_to_segment(spot, TRAIL[i], TRAIL[i + 1]).distance_to(spot) < clear:
-			return true
-	# Every camera can see what it is there to see.
-	for id: String in CAMERAS:
-		var post: Vector3 = CAMERAS[id][0] * Vector3(1, 0, 1)
-		if Geometry3D.get_closest_point_to_segment(spot, post, CAMERAS[id][1]).distance_to(spot) < clear + 1.0:
-			return true
-	return spot.distance_to(TOWER) < 5.0 or spot.distance_to(Vector3(-2, 0, 1)) < 5.0
-
-
-## Pines, hundreds of them, drawn all at once so slow computers can cope.
-func _build_trees() -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 13
-	var places: Array[Transform3D] = []
-	while places.size() < 420:
-		var spot := Vector3(dice.randf_range(-36, 36), 0, dice.randf_range(-36, 36))
-		if not _near_trail(spot, 2.2):
-			places.append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3.ONE * dice.randf_range(0.7, 1.35)), spot))
-	var bark := CylinderMesh.new()
-	bark.bottom_radius = 0.18
-	bark.top_radius = 0.08
-	bark.height = 3.0
-	bark.radial_segments = 7
-	_plant(bark, Vector3(0, 1.5, 0), Color("3a2b1e"), places)
-	for tier: Array in [[1.5, 2.2, 2.6], [1.15, 2.0, 3.8], [0.75, 1.7, 4.9]]:
-		var needles := CylinderMesh.new()
-		needles.bottom_radius = tier[0]
-		needles.top_radius = 0.0
-		needles.height = tier[1]
-		needles.radial_segments = 9
-		_plant(needles, Vector3(0, tier[2], 0), Color("1e3020"), places)
-
-
-func _plant(mesh: Mesh, lift: Vector3, tint: Color, places: Array[Transform3D]) -> void:
-	var look := StandardMaterial3D.new()
-	look.albedo_color = tint
-	look.roughness = 1.0
-	mesh.surface_set_material(0, look)
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = mesh
-	many.instance_count = places.size()
-	for i in places.size():
-		many.set_instance_transform(i, places[i].translated_local(lift))
-	var drawn := MultiMeshInstance3D.new()
-	drawn.multimesh = many
-	add_child(drawn)
-
-
-func _build_tower() -> void:
-	var wood := Color("5b4634")
-	for x: float in [-1.4, 1.4]:
-		for z: float in [-1.4, 1.4]:
-			Shapes.box(self, Vector3(0.2, DECK + 2.2, 0.2), TOWER + Vector3(x, (DECK + 2.2) / 2, z), wood)
-	Shapes.box(self, Vector3(3.2, 0.14, 3.2), TOWER + Vector3(0, DECK - 0.08, 0), wood)
-	for side: float in [-1.5, 1.5]:
-		Shapes.box(self, Vector3(3.1, 0.08, 0.08), TOWER + Vector3(0, DECK + 1.0, side), wood)
-		Shapes.box(self, Vector3(0.08, 0.08, 3.1), TOWER + Vector3(side, DECK + 1.0, 0), wood)
-	Shapes.box(self, Vector3(3.6, 0.12, 3.6), TOWER + Vector3(0, DECK + 2.3, 0), Color("2f2a26"))
-	for i in 14:
-		Shapes.box(self, Vector3(0.6, 0.05, 0.06), TOWER + Vector3(0, 0.3 + i * 0.32, 1.65), wood)
-	_lamp(TOWER + Vector3(0, DECK + 2.0, 0), Color("ffc98a"), 7.0, 0.8)
-
-
-func _build_camp() -> void:
-	var at := Vector3(-2, 0, 1)
-	for i in 8:
-		Shapes.ball(self, 0.14, at + Vector3(cos(i * TAU / 8), 0.02, sin(i * TAU / 8)) * Vector3(0.55, 1, 0.55), Color("6d6a64"))
-	var ember := Shapes.paint(Color("ff7a1a"), 1.0)
-	ember.emission_enabled = true
-	ember.emission = Color("ff5a10")
-	ember.emission_energy_multiplier = 2.0
-	Shapes.ball(self, 0.18, at + Vector3(0, 0.06, 0), ember)
-	_lamp(at + Vector3(0, 0.7, 0), Color("ff8a3a"), 7.0, 1.6)
-	var tent := PrismMesh.new()
-	tent.size = Vector3(2.0, 1.3, 2.4)
-	Shapes.add(self, tent, at + Vector3(-2.4, 0.65, -1.0), Shapes.paint(Color("8a3b24"))).rotation.y = 0.5
-
-
-func _lamp(at: Vector3, color: Color, reach: float, energy: float) -> void:
+func _lamp(at: Vector3, color: Color, reach: float, energy: float) -> OmniLight3D:
 	var lamp := OmniLight3D.new()
 	lamp.position = at
 	lamp.light_color = color
 	lamp.omni_range = reach
 	lamp.light_energy = energy
 	add_child(lamp)
+	return lamp

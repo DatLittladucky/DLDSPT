@@ -14,3 +14,4 @@ const SEE_HOUSE := 1
 const SEE_CEILINGS := 2
 const SEE_YOUR_BODY := 4
 const SEE_SMOKE := 8
+const SEE_INFRARED := 1 << 19

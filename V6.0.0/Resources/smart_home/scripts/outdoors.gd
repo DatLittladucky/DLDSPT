@@ -5,6 +5,7 @@ extends Node3D
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const Manchester := preload("res://scripts/manchester.gd")
+const Falling := preload("res://scripts/falling.gd")
 const GROUND := preload("res://shaders/ground.gdshader")
 const GRASS := preload("res://shaders/grass.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
@@ -22,6 +23,8 @@ const FREEZING := 0.0
 ## A little below the floors, or the two would flicker where they overlap.
 const GROUND_LEVEL := -0.04
 const DAY := 86400.0
+## Where it never rains: from x and z to x and z.
+const UNDER_THE_ROOF := Vector4(-0.4, -0.4, 14.4, 12.2)
 
 @export_enum("clear", "cloudy", "rain", "storm", "snow", "fog") var weather := "clear"
 
@@ -36,7 +39,7 @@ var _sun: DirectionalLight3D
 var _world: Environment
 var _sky := ShaderMaterial.new()
 var _ground := ShaderMaterial.new()
-var _falling := {}  # weather -> its particle emitters
+var _falling := Falling.new()
 var _sunny := 1.0
 var _grey := 0.0
 var _snow := 0.0
@@ -51,6 +54,8 @@ func _ready() -> void:
 	now = utc + Manchester.hours_from_utc(utc) * 3600.0
 	_build_ground()
 	_build_sky()
+	add_child(_falling)
+	_falling.keep_out_of(Vector4.ZERO if wild else UNDER_THE_ROOF)
 	_show_weather(weather)
 	_sunny = WEATHERS[weather].sun
 	_grey = WEATHERS[weather].grey
@@ -121,27 +126,21 @@ func _change_weather() -> void:
 
 func _show_weather(wanted: String) -> void:
 	weather = wanted
-	for kind: String in ["rain", "storm", "snow"]:
-		if kind == weather and not _falling.has(kind):
-			_falling[kind] = _make_it_fall(kind)
-		for emitter in _falling.get(kind, []):
-			emitter.emitting = kind == weather
+	_falling.show_weather(weather)
 
 
 # ---------- building ----------
 func _build_ground() -> void:
+	if wild:
+		return
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(400, 400)
 	_ground.shader = GROUND
-	var floor_of_the_woods := _leaf_litter() if wild else null
-	Shapes.add(self, plane, Vector3(4, GROUND_LEVEL, 6), floor_of_the_woods if wild else _ground)
+	Shapes.add(self, plane, Vector3(4, GROUND_LEVEL, 6), _ground)
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.STRUCTURE
 	Shapes.collide(body, Vector3(80, 1, 80), Vector3(4, -0.5, 6))
 	add_child(body)
-	if wild:
-		_tree_line()
-		return
 	var grass := MultiMeshInstance3D.new()
 	grass.multimesh = _grass()
 	grass.material_override = ShaderMaterial.new()
@@ -154,7 +153,7 @@ func _build_ground() -> void:
 static var _tufts: MultiMesh
 static var _horizon: Mesh
 
-## Open country: bare earth and no garden, street or lawn.
+## Open country, which brings its own land: no lawn, garden or street.
 @export var wild := false
 
 var _window_shadows := true
@@ -163,24 +162,6 @@ var _window_shadows := true
 static func forget() -> void:
 	_tufts = null
 	_horizon = null
-
-
-## Brown and green patches, for ground nobody looks after.
-func _leaf_litter() -> StandardMaterial3D:
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.03
-	var colours := Gradient.new()
-	colours.offsets = [0.25, 0.5, 0.75]
-	colours.colors = [Color("241c12"), Color("3a2f1d"), Color("2c3820")]
-	var picture := NoiseTexture2D.new()
-	picture.noise = noise
-	picture.color_ramp = colours
-	picture.seamless = true
-	var look := StandardMaterial3D.new()
-	look.albedo_texture = picture
-	look.uv1_scale = Vector3(30, 30, 30)
-	look.roughness = 1.0
-	return look
 
 
 ## Tufts all over the lawn, and longer ones where no mower gets: along walls and fences, and around the trees.
@@ -256,7 +237,7 @@ func _build_sky() -> void:
 	_sun.shadow_enabled = _window_shadows
 	add_to_group("sunlit")
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 26.0
+	_sun.directional_shadow_max_distance = 44.0 if wild else 26.0
 	add_child(_sun)
 	_world = Environment.new()
 	_world.background_mode = Environment.BG_SKY
@@ -277,40 +258,6 @@ func _build_sky() -> void:
 
 
 ## Four emitters around the house, so nothing falls through the roof.
-func _make_it_fall(kind: String) -> Array[CPUParticles3D]:
-	var emitters: Array[CPUParticles3D] = []
-	for strip: Rect2 in [Rect2(-14, -8, 34, 7.6), Rect2(-14, 12.2, 34, 7.6), Rect2(-14, -0.4, 13.6, 12.6), Rect2(14.4, -0.4, 5.6, 12.6)]:
-		var emitter := CPUParticles3D.new()
-		emitter.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		emitter.emission_box_extents = Vector3(strip.size.x / 2, 0.5, strip.size.y / 2)
-		emitter.position = Vector3(strip.get_center().x, 7.0, strip.get_center().y)
-		emitter.direction = Vector3.DOWN
-		emitter.gravity = Vector3.ZERO
-		var mesh := BoxMesh.new()
-		if kind == "snow":
-			mesh.size = Vector3(0.02, 0.02, 0.02)
-			mesh.material = Shapes.paint(Color(1, 1, 1, 0.9))
-			emitter.spread = 25.0
-			emitter.initial_velocity_min = 0.9
-			emitter.initial_velocity_max = 1.4
-			emitter.lifetime = 7.0
-			emitter.amount = int(strip.get_area() * 5.0)
-		else:
-			mesh.size = Vector3(0.008, 0.45, 0.008)
-			mesh.material = Shapes.paint(Color(0.75, 0.82, 0.95, 0.35))
-			emitter.spread = 2.0
-			emitter.initial_velocity_min = 9.0
-			emitter.initial_velocity_max = 11.0
-			emitter.lifetime = 0.75
-			emitter.amount = int(strip.get_area() * (3.5 if kind == "storm" else 1.8))
-		emitter.mesh = mesh
-		emitter.preprocess = emitter.lifetime
-		emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(emitter)
-		emitters.append(emitter)
-	return emitters
-
-
 # ---------- passing time ----------
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
@@ -369,16 +316,23 @@ func _repaint() -> void:
 
 	_world.ambient_light_color = Color("7f95d6").lerp(Color("dfe9f5"), day).lerp(Color("ffd9b8"), golden * 0.5)
 	_world.ambient_light_energy = lerpf(0.028, 0.4, day) * lerpf(1.0, 0.75, _grey) + _flash * 0.25
-	# There is always a little haze, so whatever is far away gets paler.
+	# There is always a little haze, so whatever is far away gets paler. Damp air hangs between trees.
 	var foggy := weather == "fog"
-	_world.fog_depth_begin = 5.0 if foggy else 40.0
-	_world.fog_depth_end = 26.0 if foggy else 420.0
+	if wild:
+		_world.tonemap_exposure = lerpf(4.0, 2.1, day)  # it's gloomy under trees, and your eyes get used to it
+		_world.fog_depth_begin = 2.0 if foggy else 7.0
+		_world.fog_depth_end = 24.0 if foggy else lerpf(150.0, 95.0, _grey)
+	else:
+		_world.fog_depth_begin = 5.0 if foggy else 40.0
+		_world.fog_depth_end = 26.0 if foggy else 420.0
 	_world.fog_light_color = cloud.lightened(0.15 * day) if foggy else horizon
 	_world.fog_sky_affect = 1.0 if foggy else 0.0
 	if is_inside_tree():
 		get_tree().call_group("dusk", "dusk", 1.0 - smoothstep(0.1, 0.55, day), hour() < 6.0 or hour() > 23.0)
 		get_tree().call_group("walls", "let_in", horizon.lerp(Color.WHITE, 0.45), 0.85 * day * lerpf(1.0, 0.6, _grey) + _flash)
 	RenderingServer.global_shader_parameter_set("snow", _snow)
+	RenderingServer.global_shader_parameter_set("wet", _wet)
+	RenderingServer.global_shader_parameter_set("sky_light", Vector3(horizon.r, horizon.g, horizon.b).lerp(Vector3(top.r, top.g, top.b), 0.35))
 	_ground.set_shader_parameter("wet", _wet)
 
 
@@ -388,5 +342,5 @@ func set_window_shadows(on: bool) -> void:
 	_sun.shadow_enabled = on
 
 
-func for_picture(taking: bool, _only := "") -> void:
+func for_picture(taking: bool, _only := "", _zoom := 1.0) -> void:
 	_sun.shadow_enabled = taking or _window_shadows

@@ -10,7 +10,7 @@ Open it from the DLDSPT V6 menu, or open this folder in Godot 4.5 or newer and p
 | To | Do |
 |---|---|
 | Fly | WASD, Q and E for down and up, hold the right mouse button to look |
-| Walk through the house | F |
+| Walk around | F |
 | Use something | Click it |
 | Move furniture and things | Drag; the wheel turns what you hold |
 | Remove a person, pet or thing | Point at it and press Delete |
@@ -42,7 +42,8 @@ WebSocket server on `127.0.0.1:8765`, and the house connects to it and reconnect
 |---|---|
 | `scenes/main.tscn` | The house: rooms, walls, furniture, yard, devices, residents |
 | `scripts/home.gd` | Carries out commands |
-| `scripts/` | One script per kind of thing; models are built in code, without asset files |
+| `scripts/` | One script per kind of thing. Furniture and houses are built in code |
+| `assets/` | The people and the woods, and [where they come from](assets/CREDITS.md) |
 | `shaders/` | Materials, sky and the look of the cameras |
 | `tests/` | Tests that run inside Godot |
 
@@ -64,6 +65,12 @@ machine without a screen, `xvfb`.
 
 ## The woods (horror)
 Run **Forest Watch** from the DLDSPT menu (close the smart home first; they share a connection). The AI
-gets seven named cameras around a trail, a campsite and a lookout tower, hikers, and a ranger who
-patrols. **Make something happen → The Skinwalker** brings on night, and something tall, thin and
-black starts stalking. It can attack whoever is on the ground. Nothing the AI reads ever names it.
+gets seven named cameras around a trail, a creek with a footbridge, a campsite and a lookout tower.
+Hikers walk the trail, with a head torch after dark, and a ranger climbs down from the tower for a round.
+
+**Make something happen → The Skinwalker** brings on night, and something tall, thin and black starts
+stalking from tree to tree. It can attack whoever is on the ground, but not the ranger up in the tower.
+All a camera shows afterwards is the body, the claw marks and the torch they dropped. Nothing the AI
+reads ever names it. If the AI calls 999, a crew walks in from the car park: paramedics carry whoever is
+down away on a stretcher, the police look after the place, and firefighters put out the campfire. As in
+the house, that call rings nobody, and the answer says so.

@@ -163,5 +163,5 @@ func set_window_shadows(on: bool) -> void:
 
 
 ## `only` names the one room whose lamps need shadows, or is empty for all of them.
-func for_picture(taking: bool, only := "") -> void:
+func for_picture(taking: bool, only := "", _zoom := 1.0) -> void:
 	_bulb.shadow_enabled = _window_shadows or (taking and only in ["", room])

@@ -17,7 +17,15 @@ window/stretch/aspect="expand"
 
 [shader_globals]
 
+sky_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 snow={
+"type": "float",
+"value": 0.0
+}
+wet={
 "type": "float",
 "value": 0.0
 }
@@ -28,6 +36,7 @@ snow={
 3d_render/layer_2="Ceilings"
 3d_render/layer_3="Your body"
 3d_render/layer_4="Smoke"
+3d_render/layer_20="Infrared"
 3d_physics/layer_1="Structure"
 3d_physics/layer_2="Furniture"
 3d_physics/layer_3="Doors"

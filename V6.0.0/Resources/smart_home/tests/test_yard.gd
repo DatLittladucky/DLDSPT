@@ -54,3 +54,18 @@ func test_yard_looks_like_an_english_one() -> void:
 		check(count.get(kind, 0) >= {"oak": 3, "birch": 4, "bush": 3, "pillar_box": 1}[kind], "%d of %s" % [count.get(kind, 0), kind])
 	for kind: String in ["palm", "palmetto", "hydrant", "mailbox", "air_unit"]:
 		equal(count.get(kind, 0), 0, "of " + kind)
+
+
+func test_rain_and_snow_fall_outside_only() -> void:
+	var falling: MultiMeshInstance3D = home.outdoors.get_node("Falling")
+	var amounts := {}
+	for weather: String in ["clear", "rain", "storm", "snow", "fog"]:
+		home.outdoors.set_weather(weather)
+		equal(falling.visible, weather in ["rain", "storm", "snow"], "something falls when it's %s" % weather)
+		amounts[weather] = falling.multimesh.visible_instance_count
+	check(amounts.storm > amounts.rain and amounts.rain > 200, "a storm is wetter than rain: %s" % amounts)
+	var dry: Vector4 = falling.material_override.get_shader_parameter("dry")
+	for room: Node3D in home.rooms():
+		if not room.outdoors:
+			var at := room.global_position
+			check(at.x > dry.x - 0.01 and at.z > dry.y - 0.01 and at.x + room.size.x < dry.z + 0.01 and at.z + room.size.y < dry.w + 0.01, "it rains in the %s" % room.id)

@@ -121,3 +121,20 @@ func test_they_wear_what_they_are_given() -> void:
 			for part: String in wanted[what][2]:
 				check(not bones.has_node(part), "%s as %s still has %s" % [model, what, part])
 			bones.free()
+
+
+func test_somebody_who_fell_has_every_limb_on_the_ground() -> void:
+	var everybody := People.MEN.keys() + People.WOMEN.keys()
+	for i in 2 * everybody.size():
+		var fall := i % 2
+		var model: String = everybody[i / 2]
+		var person := _somebody({"model": model})
+		person._body.fall = fall
+		person.pose = "fallen"
+		await seconds(3.0)
+		var highest := {"hip": 0.3, "knee": 0.3, "ankle": 0.2, "shoulder": 0.34, "elbow": 0.3, "wrist": 0.32}
+		for joint: String in highest:
+			for side: String in ["left", "right"]:
+				var at: Vector3 = person._body.where("%s_%s" % [joint, side])
+				check(at.y > 0.0 and at.y < highest[joint], "%s fallen %s, their %s %s is %.2f m up" % [model, "on their front" if fall else "on their back", side, joint, at.y])
+		person.free()

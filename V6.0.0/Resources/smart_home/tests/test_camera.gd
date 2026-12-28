@@ -1,6 +1,8 @@
 extends "res://tests/house_test.gd"
 ## How the cameras behave like the cheap things they are.
 
+const Layers := preload("res://scripts/layers.gd")
+
 
 func _walker(at: Vector3, speed: float) -> Node3D:
 	var person: Node3D = home.welcome("person", "Walker", at)
@@ -46,3 +48,63 @@ func test_blur_is_the_average_of_the_exposures() -> void:
 		image.fill(Color(tone, tone, tone))
 		images.append(image)
 	check(absf(home.camera("hall").blend(images).get_pixel(2, 2).r - 0.2) < 0.01, "blend")
+
+
+## A scene with so much light on it, on average and where it is brightest, as the sensor shows it.
+func _seen(mean: float, bright: float, exposure: float) -> Array:
+	return [pow(minf(mean * exposure, 1.0), 0.4545), int(228.0 * pow(minf(bright * exposure, 1.0), 0.4545))]
+
+
+func test_the_shutter_opens_when_it_is_dim_and_never_more_than_it_has_to() -> void:
+	var camera: Node3D = home.camera("porch")
+	for scene: Array in [[0.03, 0.12, "a gloomy wood"], [0.2, 0.6, "an ordinary day"], [0.05, 0.75, "dark, with a bright sky"], [0.004, 0.01, "nearly night"]]:
+		var exposure := 1.0
+		for picture in 5:
+			var seen := _seen(scene[0], scene[1], exposure)
+			exposure = camera.next_exposure(seen[0], seen[1], exposure)
+		var seen := _seen(scene[0], scene[1], exposure)
+		var again: float = camera.next_exposure(seen[0], seen[1], exposure)
+		check(absf(again / exposure - 1.0) < 0.05, "%s: it can't make up its mind, %.2f then %.2f" % [scene[2], exposure, again])
+		check(exposure <= camera.LONGEST_EXPOSURE, "%s: %.2f is longer than it can stay open" % [scene[2], exposure])
+		check(seen[1] <= camera.WHITE + 2, "%s: the bright parts are plain white" % scene[2])
+		check(seen[0] > camera.DIM - 0.03 or exposure > camera.LONGEST_EXPOSURE * 0.95 or seen[1] > camera.WHITE - 8, "%s: still dim at %.2f, mean %.2f" % [scene[2], exposure, seen[0]])
+		if scene[2] == "an ordinary day":
+			equal(exposure, 1.0, "with enough light it stays as it was")
+
+
+func test_a_long_exposure_does_not_hide_that_it_is_dark() -> void:
+	var camera: Node3D = home.camera("porch")
+	for exposure: float in [0.5, 1.0, 3.0]:
+		check(camera.is_too_dark(_seen(0.008, 0.03, exposure)[0], exposure), "should use its night vision at %.1f" % exposure)
+		check(not camera.is_too_dark(_seen(0.03, 0.1, exposure)[0], exposure), "no need for night vision at %.1f" % exposure)
+
+
+func test_night_vision_turns_itself_up_but_not_in_a_room_it_lights_well() -> void:
+	var camera: Node3D = home.camera("porch")
+	var exposure := 1.0
+	for picture in 5:
+		var seen := _seen(0.02, 0.1, exposure)
+		exposure = camera.next_exposure(seen[0], seen[1], exposure, true)
+	check(exposure > 1.5 and exposure <= camera.LONGEST_AT_NIGHT, "still black among the trees: %.2f" % exposure)
+	var room := _seen(0.08, 0.5, 1.0)
+	equal(camera.next_exposure(room[0], room[1], 1.0, true), 1.0, "a room is bright enough")
+
+
+func test_only_night_vision_sees_things_the_way_infrared_does() -> void:
+	var camera: Node3D = home.camera("porch")
+	for night: bool in [true, false, true]:
+		camera._tune(night, 1.0)
+		equal(camera._eye.cull_mask & Layers.SEE_INFRARED != 0, night, "infrared, at night %s" % night)
+	check(home.get_node("Spectator").eye.cull_mask & Layers.SEE_INFRARED == 0, "your own eyes don't")
+
+
+func test_how_bright_your_window_is_does_not_change_the_pictures() -> void:
+	var camera: Node3D = home.camera("porch")
+	var world: Environment = camera._eye.get_world_3d().environment
+	var was := world.tonemap_exposure
+	for exposure: float in [1.0, 2.0]:
+		world.tonemap_exposure = 2.0
+		camera._tune(false, exposure)
+		var used: Environment = camera._eye.environment if camera._eye.environment else world
+		equal(used.tonemap_exposure, exposure, "exposure")
+	world.tonemap_exposure = was

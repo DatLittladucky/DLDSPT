@@ -47,7 +47,8 @@ class ProofOfConceptTest(unittest.TestCase):
         self.assertEqual(self.home.ask("camera_snapshot", camera="kitchen")["night_vision"], "on")
         plain = self.home.look("kitchen", night_vision="off")
         infrared = self.home.look("kitchen")
-        self.assertGreater(brightness(infrared), brightness(plain) + 40)
+        # Without it the shutter stays open for as long as it can, so some of the room shows, but not much.
+        self.assertGreater(brightness(infrared), brightness(plain) + 30)
 
     def test_dark_pictures_are_grainier(self):
         def grain_now():

@@ -70,6 +70,7 @@ func _saved_quality() -> String:
 
 func _ready() -> void:
 	home = get_parent()
+	home.eyes = self
 	eye = Camera3D.new()
 	eye.fov = 70.0
 	eye.near = 0.04
@@ -126,7 +127,12 @@ func _aim() -> void:
 ## Somewhere to put new things: on the floor in the middle of your view.
 func focus() -> Vector3:
 	var way := -eye.global_basis.z
-	var far := 3.0 if way.y > -0.1 else minf(14.0, -eye.global_position.y / way.y)
+	var far := 3.0
+	if way.y <= -0.1:
+		far = 0.0
+		for look in 8:  # the ground may go up and down, so it takes a few tries to find
+			var spot := eye.global_position + way * far
+			far = clampf(far + (home.ground(spot) - spot.y) / way.y, 0.0, 14.0)
 	return (eye.global_position + way * far) * Vector3(1, 0, 1)
 
 
@@ -145,7 +151,7 @@ func set_walking(on: bool) -> void:
 		you.global_position = home.navigation.closest(ground, Navigation.PERSON)
 		_pitch = 0.0
 	else:
-		eye.global_position.y = 2.2
+		eye.global_position.y = home.ground(eye.global_position) + 2.2
 	_aim()
 
 
@@ -208,7 +214,8 @@ func _process(delta: float) -> void:
 	else:
 		var way := eye.global_basis * steer + Vector3.UP * _keys(KEY_Q, KEY_E)
 		_drift = _drift.lerp(way * FLY * hurry * _pace, 1.0 - exp(-10.0 * delta))
-		eye.global_position = (eye.global_position + _drift * delta).clamp(Vector3(-50, 0.2, -45), Vector3(60, 40, 55))
+		eye.global_position = (eye.global_position + _drift * delta).clamp(Vector3(-50, -20, -45), Vector3(60, 40, 55))
+		eye.global_position.y = maxf(eye.global_position.y, home.ground(eye.global_position) + 0.2)
 	eye.cull_mask = Layers.SEE_HOUSE | Layers.SEE_SMOKE
 	if eye.global_position.y < Room.CEILING_HEIGHT:
 		eye.cull_mask |= Layers.SEE_CEILINGS
@@ -223,7 +230,7 @@ func _walk(speed: Vector3) -> void:
 		var hit := you.get_slide_collision(i)
 		if hit.get_collider() is RigidBody3D:
 			hit.get_collider().apply_central_impulse(-hit.get_normal() * 0.25)
-	you.global_position.y = 0.0
+	you.global_position.y = home.ground(you.global_position)
 	you.rotation.y = _yaw
 	_body.walking = you.get_real_velocity().length() * Engine.time_scale
 	eye.global_position = you.global_position + Vector3(0, EYE_HEIGHT, 0)

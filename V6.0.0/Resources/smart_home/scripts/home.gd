@@ -22,6 +22,8 @@ const MOVING_JPEG_QUALITY := 0.18
 const PATIENCE := 50.0
 const SAVE_EVERY := 5.0
 
+## Yours, if you are watching.
+var eyes: Node3D
 ## True until somebody changes something, so a saved house can still be put back.
 var untouched := true
 var mains := true
@@ -144,6 +146,11 @@ func smoke_alarms() -> Array[Node]:
 	return _devices("alarm")
 
 
+## What it says on your panel.
+func called() -> String:
+	return "Home"
+
+
 func living() -> Array[Node]:
 	return get_tree().get_nodes_in_group("living")
 
@@ -204,6 +211,16 @@ func room_at(point: Vector3) -> String:
 	return ""
 
 
+## How high the floor or the ground is at a point.
+func ground(_at: Vector3) -> float:
+	return 0.0
+
+
+## Things nobody can walk through that aren't walls or furniture: where they are (x and z), and how thick (as z).
+func obstacles() -> Array:
+	return []
+
+
 ## Let somebody in: a person, a dog or a cat. `looks` can set any of their colours.
 func welcome(kind: String, title: String, at: Vector3, looks := Living.random_looks(kind)) -> Node3D:
 	var being := Living.new()
@@ -213,7 +230,7 @@ func welcome(kind: String, title: String, at: Vector3, looks := Living.random_lo
 	for property: String in looks:
 		being.set(property, looks[property])
 	add_child(being)
-	being.global_position = Vector3(at.x, 0, at.z)
+	being.global_position = Vector3(at.x, ground(at), at.z)
 	return being
 
 
@@ -242,7 +259,7 @@ func move_furniture(piece: Node3D, there: Transform3D) -> void:
 func add_dirt(at: Vector3) -> void:
 	var litter := Dirt.new()
 	add_child(litter)
-	litter.global_position = Vector3(at.x, 0, at.z)
+	litter.global_position = Vector3(at.x, ground(at), at.z)
 
 
 # ---------- electricity ----------

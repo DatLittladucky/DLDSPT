@@ -4,6 +4,7 @@ render_mode cull_disabled;
 
 #include "noise.gdshaderinc"
 #include "lawn.gdshaderinc"
+#include "infrared.gdshaderinc"
 
 global uniform float snow;
 
@@ -18,7 +19,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = green;
+	ALBEDO = as_lit(green, 0.46, CAMERA_VISIBLE_LAYERS);
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;

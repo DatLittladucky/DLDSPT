@@ -85,8 +85,10 @@ static func _outfit(called: String, about: Dictionary, look: Dictionary) -> Dict
 	var on := {"skin": _skin(called, about, look), "eyes": _plain("eyes_" + about.eyes, 0.15, 0.6), shoes: _plain(shoes, 0.6, 0.3),
 		"brows": _paint(BROWS, "brows_" + about.brows, look.hair.darkened(0.2)),
 		top: _cloth(cut if top == "tee" else top, look.shirt, look.get("under", Color("3a3d42")))}
+	on.eyes.set_shader_parameter("pale", 0.0)
 	if shoes == "leather":  # it's rather orange as it comes
 		on.leather.set_shader_parameter("dye", Vector3(0.42, 0.36, 0.3))
+		on.leather.set_shader_parameter("pale", 0.16)
 	if top == "tee":
 		on["arms"] = on.skin
 	var legs := _cloth(cut, look.trousers, look.trousers)
@@ -182,6 +184,7 @@ static func _plain(called: String, rough: float, shine: float) -> ShaderMaterial
 ## Their own skin, a little nearer to the colour asked for.
 static func _skin(called: String, about: Dictionary, look: Dictionary) -> ShaderMaterial:
 	var material := _plain("skin_" + called, 0.62, 0.35)
+	material.set_shader_parameter("pale", 0.5)
 	var has: Color = about.skin.srgb_to_linear()
 	var wanted: Color = look.skin.srgb_to_linear()
 	material.set_shader_parameter("dye", Vector3(wanted.r / has.r, wanted.g / has.g, wanted.b / has.b).clamp(Vector3.ONE * 0.6, Vector3.ONE * 1.25))

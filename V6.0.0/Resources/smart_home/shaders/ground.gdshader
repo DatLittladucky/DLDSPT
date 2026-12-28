@@ -3,6 +3,7 @@ shader_type spatial;
 
 #include "noise.gdshaderinc"
 #include "lawn.gdshaderinc"
+#include "infrared.gdshaderinc"
 
 global uniform float snow;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
@@ -26,7 +27,7 @@ vec3 concrete(vec2 p, float slab, float pixel) {
 void fragment() {
 	float pixel = length(fwidth(at));
 	float ragged = (noise(at * 5.0) - 0.5) * 0.14 + (noise(at * 21.0) - 0.5) * 0.08;
-	vec3 c = lawn(at);
+	vec3 c = as_lit(lawn(at), 0.40, CAMERA_VISIBLE_LAYERS);
 	c *= mix(1.0, mix(0.62, 1.4, noise(at * vec2(55.0, 47.0))), seen(pixel * 50.0));  // the blades themselves
 
 	// Leaves nobody has raked up yet.

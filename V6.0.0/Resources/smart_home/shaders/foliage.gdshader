@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // belong to the crown as a whole, because light falls on a tree and not on its cards.
 
 #include "noise.gdshaderinc"
+#include "infrared.gdshaderinc"
 
 global uniform float snow;
 
@@ -39,7 +40,7 @@ void fragment() {
 	green = mix(green, green * vec3(1.5, 1.15, 0.5), 0.25 * step(0.9, dice.x));  // a few are yellow
 	vec3 way = normalize(normalize(out_way) + (vec3(dice, random(dice)) - 0.5) * 0.9);
 	float cover = smoothstep(0.35, 0.9, snow) * smoothstep(0.0, 0.5, way.y + 0.4 * (dice.y - 0.5));
-	ALBEDO = mix(green, vec3(0.8, 0.84, 0.9), cover);
+	ALBEDO = mix(as_lit(green, 0.5, CAMERA_VISIBLE_LAYERS), vec3(0.8, 0.84, 0.9), cover);
 	NORMAL = normalize((VIEW_MATRIX * vec4(way, 0.0)).xyz);
 	BACKLIGHT = green * 0.45 * (1.0 - cover);
 	ROUGHNESS = 0.85;
