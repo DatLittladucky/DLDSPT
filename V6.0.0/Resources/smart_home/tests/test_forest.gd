@@ -244,6 +244,7 @@ func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void
 		var off := 0
 		var through := 0
 		var held := 0
+		var crooked := 0  # moments with somebody facing well away from what they're holding
 		var jumps := {}
 		var before := {}
 		for i in 60 * 200:
@@ -266,11 +267,15 @@ func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void
 			if stretcher.bearers.size() == 2 and stretcher._held >= 1.0 and stretcher.bearers.all(func(b: Node3D) -> bool: return b._body.walking > 0.05 and b._body._part >= 1.0):
 				held += 1
 				for bearer: Node3D in stretcher.bearers:
+					var facing := Vector2(bearer._body.global_basis.z.x, bearer._body.global_basis.z.z).normalized()
+					var along := Vector2(stretcher.global_basis.z.x, stretcher.global_basis.z.z).normalized()
+					crooked += int(absf(facing.dot(along)) < cos(deg_to_rad(35.0)))
 					for side: String in ["left", "right"]:
 						var hand: Vector3 = stretcher.to_local(bearer._body.where("wrist_" + side))
 						off += int(absf(absf(hand.x) - 0.27) > 0.12 or absf(hand.y - 0.1) > 0.12)
 		check(held > 600, "they only carried it for %d moments" % held)
-		check(off < held * 0.2, "in %d of %d moments a hand isn't at its handle" % [off, held])
+		check(off < held * 0.05, "in %d of %d moments a hand isn't at its handle" % [off, held])
+		check(crooked < held * 0.02, "in %d of %d moments somebody faces away from the handles" % [crooked, held])
 		equal(through, 0, "moments with somebody standing in it")
 		for what: String in jumps:
 			check(jumps[what] < 0.12, "%s jumps %.2f m" % [what, jumps[what]])

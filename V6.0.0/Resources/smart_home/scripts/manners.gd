@@ -38,7 +38,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		body.position.x += speed * delta
 		body.position.y = home.ground(body.global_position) - who.global_position.y
-		body.rotation.y = lerpf(body.rotation.y, -0.7 * atan2(speed, maxf(body.walking, 0.6)), 1.0 - exp(-6.0 * delta))
+		if not body.bearing:  # which way they face then is the stretcher's business
+			body.rotation.y = lerpf(body.rotation.y, -0.7 * atan2(speed, maxf(body.walking, 0.6)), 1.0 - exp(-6.0 * delta))
 
 
 ## How far to the right of their way somebody had better be, or to the left if it's below zero.

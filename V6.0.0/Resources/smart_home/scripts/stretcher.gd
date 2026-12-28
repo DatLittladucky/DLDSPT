@@ -68,6 +68,16 @@ func take(patient: Node3D) -> void:
 	_blanket.visible = true
 
 
+## Feet go where the way goes, but whoever has hold of the handles faces along them, or their hands would come off.
+func _face_along(delta: float) -> void:
+	var line: Vector3 = bearers[1].global_position - bearers[0].global_position
+	var along := atan2(-line.x, -line.z)
+	for bearer: Node3D in bearers:
+		var faces: float = bearer._body.global_rotation.y
+		var goal := along if absf(angle_difference(faces, along)) < PI / 2 else along + PI  # forwards or backwards
+		bearer._body.rotation.y = lerp_angle(bearer._body.rotation.y, angle_difference(bearer.rotation.y, goal), 1.0 - exp(-12.0 * delta))
+
+
 func _follow_hands() -> void:
 	var ends := bearers.map(func(b: Node3D) -> Vector3: return (b._body.where("wrist_left") + b._body.where("wrist_right")) / 2 + Vector3.DOWN * 0.13)
 	if ends[0].distance_to(ends[1]) > 0.5:
@@ -77,6 +87,7 @@ func _follow_hands() -> void:
 func _process(delta: float) -> void:
 	var held := bearers.size() == 2 and bearers.all(func(b: Variant) -> bool: return is_instance_valid(b))
 	if held:
+		_face_along(delta)
 		_follow_hands()
 	_held = move_toward(_held, 1.0 if held else 0.0, delta / 0.9)
 	global_transform = _place.interpolate_with(_hands, smoothstep(0.0, 1.0, _held))

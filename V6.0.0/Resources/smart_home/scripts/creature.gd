@@ -229,8 +229,10 @@ func _where_they_fall(prey: Node3D, at: Vector3) -> Transform3D:
 			var place := at + Vector3.FORWARD.rotated(Vector3.UP, way * TAU / 8) * far
 			for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.2, -2.2, 2.8]:
 				var bad := 0.0
-				for part: float in [-0.95, -0.5, 0.0, 0.4, 0.75]:  # from their feet to their head
-					var point := place + head.rotated(Vector3.UP, turn) * part
+				var along := head.rotated(Vector3.UP, turn)
+				# How far towards their head, and how far to a side: from their feet, which lie apart, up to their head.
+				for part: Vector2 in [Vector2(-0.95, -0.28), Vector2(-0.95, 0.28), Vector2(-0.5, -0.28), Vector2(-0.5, 0.28), Vector2(0, 0), Vector2(0.4, 0), Vector2(0.75, 0)]:
+					var point := place + along * part.x + along.cross(Vector3.UP) * part.y
 					if on_bridge and not _home.woods.room_on_bridge(point):
 						bad += 1.0
 					for other in others:
