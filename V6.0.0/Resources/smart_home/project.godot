@@ -15,6 +15,13 @@ window/size/viewport_height=810
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[shader_globals]
+
+snow={
+"type": "float",
+"value": 0.0
+}
+
 [layer_names]
 
 3d_render/layer_1="House"

@@ -79,12 +79,22 @@ func test_soft_shapes_face_outwards() -> void:
 	var line := PackedVector2Array([Vector2(-0.5, 0), Vector2(-0.4, 0.5), Vector2(0.4, 0.5), Vector2(0.5, 0)])
 	for part: MeshInstance3D in [Shapes.cushion(thing, Vector3(0.5, 0.2, 0.5), Vector3.ZERO, Color.RED), Shapes.loft(thing, [[-0.2, 0.1, 0.1], [0.2, 0.1, 0.1]], Vector3.ZERO, Color.RED),
 			Shapes.box(thing, Vector3(0.4, 0.4, 0.4), Vector3.ZERO, Color.RED), Shapes.drape(thing, line, 0.5, Vector3.ZERO, Color.RED), Shapes.pleats(thing, 0.5, 0.5, Vector3(0, 0.25, 0), Color.RED)]:
-		var arrays: Array = part.mesh.surface_get_arrays(0)
-		var volume := 0.0
-		for i in range(0, arrays[Mesh.ARRAY_INDEX].size(), 3):  # the signed volume is only positive if triangles face outwards
-			var at := []
-			for k in 3:
-				at.append(arrays[Mesh.ARRAY_VERTEX][arrays[Mesh.ARRAY_INDEX][i + k]])
-			volume += at[2].cross(at[1]).dot(at[0]) / 6.0
-		check(volume > 0.0, "part %d is inside out: %.5f" % [part.get_index(), volume])
+		check(_volume(part.mesh) > 0.0, "part %d is inside out" % part.get_index())
 	thing.free()
+
+
+## Only positive if the triangles face outwards.
+func _volume(mesh: Mesh) -> float:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var volume := 0.0
+	for i in range(0, corners.size(), 3):
+		volume += points[corners[i + 2]].cross(points[corners[i + 1]]).dot(points[corners[i]]) / 6.0
+	return volume
+
+
+func test_cars_are_not_inside_out() -> void:
+	var car: Node3D = home.get_node("Yard/Car")
+	var biggest: MeshInstance3D = car.find_children("*", "MeshInstance3D", true, false)[0]
+	check(_volume(biggest.mesh) > 3.0, "the car holds %.1f cubic metres" % _volume(biggest.mesh))

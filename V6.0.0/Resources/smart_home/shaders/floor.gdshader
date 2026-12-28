@@ -78,9 +78,13 @@ void fragment() {
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.05;
 	} else if (pattern == 3) {
-		float crack = abs(noise(at * 1.4 + 2.0 * noise(at * 3.0)) - 0.5);
 		c *= mix(0.8, 1.12, worn) * mix(1.0, mix(0.86, 1.1, noise(at * 45.0)), seen(fine * 45.0));
-		c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.006 + fine * 0.5, crack)) * step(0.55, noise(at * 0.8 + 30.0));
+		vec2 joint = abs(fract((at + 0.7) / 2.2) - 0.5) * 2.2;
+		c *= 1.0 - 0.45 * smoothstep(1.1 - 0.012 - fine, 1.1 - 0.004, max(joint.x, joint.y)) * min(1.0, 0.02 / fine);
+		// One long crack, that weeds have moved into.
+		float crack = abs(at.x * 0.55 + at.y * 0.83 - 9.3 + 0.35 * noise(at * 1.3) + 0.08 * noise(at * 9.0));
+		c *= 1.0 - 0.5 * smoothstep(0.007 + fine * 0.6, 0.0, crack) * step(0.3, noise(at * 0.9 + 30.0));
+		c = mix(c, vec3(0.05, 0.09, 0.03), smoothstep(0.02, 0.0, crack) * step(0.72, noise(at * 5.0)));
 		ROUGHNESS = 0.95;
 	} else {
 		c *= mix(0.93, 1.02, worn);

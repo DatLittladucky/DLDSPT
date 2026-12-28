@@ -203,10 +203,10 @@ static func controller(on: Node3D, place: Transform3D) -> void:
 
 
 ## A cable lying around, through points on the floor or a table.
-static func cable(on: Node3D, place: Transform3D, points: PackedVector3Array, color := BLACK) -> void:
+static func cable(on: Node3D, place: Transform3D, points: PackedVector3Array, color := BLACK, thick := 0.0035) -> void:
 	for i in points.size() - 1:
 		var way := points[i + 1] - points[i]
-		var part := _tube(on, Transform3D.IDENTITY, 0.0035, way.length() + 0.004, Vector3.ZERO, color)
+		var part := _tube(on, Transform3D.IDENTITY, thick, way.length() + 0.004, Vector3.ZERO, color)
 		part.mesh.radial_segments = 5
 		part.transform = place * Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())), (points[i] + points[i + 1]) / 2)
 

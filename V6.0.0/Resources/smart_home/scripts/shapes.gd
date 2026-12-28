@@ -5,15 +5,19 @@ extends RefCounted
 
 const SURFACE := preload("res://shaders/surface.gdshader")
 const CONTACT := preload("res://shaders/contact_shadow.gdshader")
+const FOLIAGE := preload("res://shaders/foliage.gdshader")
 
 ## What something is made of. It travels to the shader as the alpha of the vertex colours.
 const PAINT := 1.0
-const GLOSS := 0.85
-const WOOD := 0.7
-const CLOTH := 0.55
-const METAL := 0.4
-const FUR := 0.25
-const SKIN := 0.1
+const GLOSS := 0.9
+const WOOD := 0.8
+const CLOTH := 0.7
+const METAL := 0.6
+const FUR := 0.5
+const SKIN := 0.4
+const BARK := 0.3
+const SIDING := 0.2
+const SHINGLES := 0.1
 
 
 static func paint(color: Color, glow := 0.0) -> StandardMaterial3D:
@@ -109,7 +113,7 @@ static func cushion(parent: Node3D, size: Vector3, at: Vector3, look: Variant, f
 				var pinch := 1.0 - 0.07 * (1.0 - firm) * (u * u * (1.0 - v * v) + v * v * (1.0 - u * u))
 				points.append(Vector3(u * size.x * pinch, side * full * sag * size.y, v * size.z * pinch) / 2.0)
 		_grid(triangles, first, N, N, side > 0.0)
-	return add(parent, _smooth(points, triangles), at, look)
+	return add(parent, smooth(points, triangles), at, look)
 
 
 ## A sheet of cloth that hangs over something. `line` is the way it goes seen from the side, as (z, y), up the back and
@@ -141,7 +145,7 @@ static func drape(parent: Node3D, line: PackedVector2Array, wide: float, at: Vec
 				var lift := out * (crease + face * 0.004)
 				points.append(Vector3(x * (1.0 + 0.03 * bumps.get_noise_1d(far * 2.0)), here.y + lift.y + hem, here.x + lift.x))
 		_grid(triangles, first, along + 1, ACROSS, face < 0.0)
-	return add(parent, _smooth(points, triangles), at, look)
+	return add(parent, smooth(points, triangles), at, look)
 
 
 ## Cloth that hangs down in pleats, like a curtain. `at` is the middle of its top edge.
@@ -163,7 +167,7 @@ static func pleats(parent: Node3D, wide: float, tall: float, at: Vector3, look: 
 				points.append(at + Vector3(x * (1.0 + 0.12 * down * bumps.get_noise_1d(down)) + 0.012 * sin(turn * 0.5), -tall * down,
 					sin(turn) * deep * lerpf(0.55, 1.0, down) + face * 0.003))
 		_grid(triangles, first, ROWS, columns, face < 0.0)
-	return add(parent, _smooth(points, triangles), Vector3.ZERO, look)
+	return add(parent, smooth(points, triangles), Vector3.ZERO, look)
 
 
 ## A smooth body through a row of rings, bottom to top. A ring is [y, half width, half depth, x, z, squareness], where the
@@ -212,7 +216,58 @@ static func _work_out_loft(rings: Array, sides: int, steps: int) -> ArrayMesh:
 			var a := first + side
 			var b := first + (side + 1) % sides
 			triangles.append_array([a, middle, b] if end == 0 else [a, b, middle])
-	return _smooth(points, triangles)
+	return smooth(points, triangles)
+
+
+## Leaves, as little cards all over some clumps. A clump is [middle, radii, number of cards]. Together they are lit as one
+## round crown, and it gets darker inside and underneath.
+static func leaves(parent: Node3D, clumps: Array, tint: Color, card: float, dice: RandomNumberGenerator) -> MeshInstance3D:
+	var crown := AABB(clumps[0][0], Vector3.ZERO)
+	for clump: Array in clumps:
+		crown = crown.expand(clump[0] - clump[1]).expand(clump[0] + clump[1])
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var places := PackedVector2Array()
+	var triangles := PackedInt32Array()
+	for clump: Array in clumps:
+		var own := tint * dice.randf_range(0.86, 1.12)
+		for i: int in clump[2]:
+			var way := Vector3(dice.randfn(), dice.randfn(), dice.randfn()).normalized()
+			if way.y < -0.2 and dice.randf() < 0.6:
+				way.y = -way.y
+			var at: Vector3 = clump[0] + way * clump[1] * dice.randf_range(0.7, 1.05)
+			var out: Vector3 = (way + (at - crown.get_center()) / crown.size * 2.0).normalized()
+			var facing := (way + Vector3(dice.randfn(), dice.randfn(), dice.randfn()) * 0.45).normalized()
+			var frame := Basis.looking_at(facing, Vector3.UP if absf(facing.y) < 0.9 else Vector3.RIGHT).rotated(facing, dice.randf() * TAU)
+			frame = frame.scaled(Vector3.ONE * card * dice.randf_range(0.35, 0.6))
+			var light := clampf((at.y - crown.position.y) / crown.size.y * 0.65 + 0.35 * (way.y * 0.5 + 0.5), 0.0, 1.0)
+			var color := own * lerpf(0.45, 1.08, light)
+			color.a = 1.0
+			var first := points.size()
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+				points.append(at + frame.x * (corner.x * 2.0 - 1.0) + frame.y * (corner.y * 2.0 - 1.0))
+				normals.append(out)
+				colors.append(color)
+				places.append(Vector2(first / 4, i) + corner * 0.998 + Vector2.ONE * 0.001)
+			triangles.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = places
+	arrays[Mesh.ARRAY_INDEX] = triangles
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return add(parent, mesh, Vector3.ZERO, leaf_look())
+
+
+static func leaf_look() -> ShaderMaterial:
+	if _foliage == null:
+		_foliage = ShaderMaterial.new()
+		_foliage.shader = FOLIAGE
+	return _foliage
 
 
 ## The soft dark patch where something stands on the floor. Without it, things seem to float.
@@ -239,6 +294,7 @@ static func contact(parent: Node3D, footprint: Vector2, strength := 0.5) -> Mesh
 
 # ---------- meshes ----------
 static var _contact: ShaderMaterial
+static var _foliage: ShaderMaterial
 static var _lofts := {}
 static var _corners := {}  # bends per edge -> {directions: the way out for each point, by corner; triangles}
 
@@ -308,7 +364,7 @@ static func _grid(triangles: PackedInt32Array, first: int, rows: int, columns: i
 
 
 ## A mesh whose normals are averaged over the triangles around each point.
-static func _smooth(points: PackedVector3Array, triangles: PackedInt32Array) -> ArrayMesh:
+static func smooth(points: PackedVector3Array, triangles: PackedInt32Array) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
 	for i in range(0, triangles.size(), 3):
@@ -344,18 +400,20 @@ static func _dice(about: Vector3) -> RandomNumberGenerator:
 
 # ---------- welding ----------
 ## Weld a node's own parts into one mesh, so they get drawn in one go instead of one by one.
-## Glowing and see-through parts, and those with parts of their own, are left alone.
+## Leaves, glowing and see-through parts, and those with parts of their own, are left alone.
 static func weld(parent: Node3D) -> void:
 	var groups := {}  # material -> parts
 	for part in parent.get_children():
 		if part is MeshInstance3D and part.get_child_count() == 0:
 			var look: Material = part.material_override
+			if look == leaf_look():
+				continue
 			if look is ShaderMaterial:
 				groups.get_or_add(look, []).append(part)
 			elif not look.emission_enabled and look.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 				groups.get_or_add(_surface(), []).append(part)
 	for look: Material in groups:
-		_weld_together(parent, groups[look], look)
+		join(parent, groups[look], look)
 
 
 static var _shared_surface: ShaderMaterial
@@ -369,7 +427,8 @@ static func _surface() -> ShaderMaterial:
 	return _shared_surface
 
 
-static func _weld_together(parent: Node3D, parts: Array, look: Material) -> void:
+## Make one part out of several.
+static func join(parent: Node3D, parts: Array, look: Material) -> void:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -381,7 +440,7 @@ static func _weld_together(parent: Node3D, parts: Array, look: Material) -> void
 		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 		points.append_array(part.transform * arrays[Mesh.ARRAY_VERTEX])
 		normals.append_array(Transform3D(part.basis.inverse().transposed(), Vector3.ZERO) * arrays[Mesh.ARRAY_NORMAL])
-		var color: Color = part.get_meta("tint", Color.WHITE)
+		var color := Color.WHITE
 		if part.material_override is StandardMaterial3D:
 			color = Color(part.material_override.albedo_color, part.material_override.get_meta("finish", PAINT))
 		var same := PackedColorArray()

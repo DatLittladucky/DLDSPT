@@ -5,6 +5,8 @@ extends Node3D
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const GROUND := preload("res://shaders/ground.gdshader")
+const GRASS := preload("res://shaders/grass.gdshader")
+const SKY := preload("res://shaders/sky.gdshader")
 
 ## How much sun gets through, how grey the sky is, and how much colder it gets.
 const WEATHERS := {
@@ -16,6 +18,8 @@ const WEATHERS := {
 	"fog": {"sun": 0.2, "grey": 1.0, "colder": 5.0},
 }
 const FREEZING := 32.0
+## A little below the floors, or the two would flicker where they overlap.
+const GROUND_LEVEL := -0.04
 const DAY := 86400.0
 
 @export_enum("clear", "cloudy", "rain", "storm", "snow", "fog") var weather := "clear"
@@ -25,7 +29,7 @@ var now := 0.0
 
 var _sun: DirectionalLight3D
 var _world: Environment
-var _sky := ProceduralSkyMaterial.new()
+var _sky := ShaderMaterial.new()
 var _ground := ShaderMaterial.new()
 var _falling := {}  # weather -> its particle emitters
 var _sunny := 1.0
@@ -89,11 +93,90 @@ func _build_ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(400, 400)
 	_ground.shader = GROUND
-	Shapes.add(self, plane, Vector3(4, -0.06, 6), _ground)
+	Shapes.add(self, plane, Vector3(4, GROUND_LEVEL, 6), _ground)
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.STRUCTURE
 	Shapes.collide(body, Vector3(80, 1, 80), Vector3(4, -0.5, 6))
 	add_child(body)
+	var grass := MultiMeshInstance3D.new()
+	grass.multimesh = _grass()
+	grass.material_override = ShaderMaterial.new()
+	grass.material_override.shader = GRASS
+	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grass)
+	_tree_line()
+
+
+static var _tufts: MultiMesh
+static var _horizon: Mesh
+
+
+## Tufts all over the lawn, and longer ones where no mower gets: along walls and fences, and around the trees.
+func _grass() -> MultiMesh:
+	if _tufts:
+		return _tufts
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	var places: Array[Transform3D] = []
+	for lawn: Array in [[Rect2(-7.5, -3.0, 6.4, 7.7), 1500], [Rect2(-7.5, 6.1, 6.4, 1.9), 420], [Rect2(-7.5, 11.6, 6.4, 6.0), 900], [Rect2(0.3, 12.9, 13.7, 2.5), 700],
+			[Rect2(14.1, -2.4, 6.3, 8.9), 1700], [Rect2(18.6, 6.6, 1.8, 4.7), 260], [Rect2(14.1, 11.4, 6.3, 4.0), 700], [Rect2(1.0, -2.4, 13.0, 2.2), 700], [Rect2(-9.0, -3.0, 0.16, 20.0), 90]]:
+		for i: int in lawn[1]:
+			var area: Rect2 = lawn[0]
+			_tuft(places, dice, area.position + area.size * Vector2(dice.randf(), dice.randf()), dice.randf_range(0.6, 1.25))
+	for edge: Array in [[Vector2(-7.5, 4.72), Vector2(-2.3, 4.72)], [Vector2(-7.5, 6.08), Vector2(-2.3, 6.08)], [Vector2(-7.5, 8.05), Vector2(-1.1, 8.05)], [Vector2(-7.5, 11.55), Vector2(-1.1, 11.55)],
+			[Vector2(14.15, 6.5), Vector2(18.5, 6.5)], [Vector2(18.55, 6.6), Vector2(18.55, 11.2)], [Vector2(14.15, 11.3), Vector2(18.5, 11.3)], [Vector2(20.35, -2.4), Vector2(20.35, 15.4)], [Vector2(14.15, -0.1), Vector2(14.15, 6.4)]]:
+		for i in int(edge[0].distance_to(edge[1]) * 14.0):
+			_tuft(places, dice, edge[0].lerp(edge[1], dice.randf()) + Vector2(dice.randf_range(-0.06, 0.06), dice.randf_range(-0.06, 0.06)), dice.randf_range(1.2, 2.4))
+	_tufts = MultiMesh.new()
+	_tufts.transform_format = MultiMesh.TRANSFORM_3D
+	_tufts.mesh = _blades(dice)
+	_tufts.instance_count = places.size()
+	for i in places.size():
+		_tufts.set_instance_transform(i, places[i])
+	return _tufts
+
+
+func _tuft(places: Array[Transform3D], dice: RandomNumberGenerator, at: Vector2, long: float) -> void:
+	places.append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1.0, long, 1.0)), Vector3(at.x, GROUND_LEVEL, at.y)))
+
+
+## One tuft: nine blades that lean every which way.
+func _blades(dice: RandomNumberGenerator) -> ArrayMesh:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var heights := PackedVector2Array()
+	for i in 9:
+		var root := Vector3(dice.randf_range(-0.09, 0.09), 0, dice.randf_range(-0.09, 0.09))
+		var across := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * 0.006
+		var tip := root + Vector3(dice.randf_range(-0.045, 0.045), dice.randf_range(0.05, 0.085), dice.randf_range(-0.045, 0.045))
+		points.append_array([root - across, root + across, tip])
+		normals.append_array([Vector3.UP, Vector3.UP, Vector3.UP])
+		heights.append_array([Vector2.ZERO, Vector2.ZERO, Vector2.DOWN])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = heights
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Trees all around, so far off that they are one uneven edge between the land and the sky.
+func _tree_line() -> void:
+	if _horizon:
+		Shapes.add(self, _horizon, Vector3.ZERO, Shapes.leaf_look()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var clumps := []
+	for i in 150:
+		var turn := TAU * i / 150.0
+		var tall := dice.randf_range(4.0, 7.5) + 3.0 * sin(turn * 3.0 + 1.0)
+		clumps.append([Vector3(cos(turn), 0, sin(turn)) * dice.randf_range(82, 104) + Vector3(4, tall * 0.45, 6), Vector3(4.6, tall * 0.55, 4.6), 16])
+	var line := Shapes.leaves(self, clumps, Color("39482f"), 7.0, dice)
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_horizon = line.mesh
 
 
 func _build_sky() -> void:
@@ -104,6 +187,7 @@ func _build_sky() -> void:
 	add_child(_sun)
 	_world = Environment.new()
 	_world.background_mode = Environment.BG_SKY
+	_sky.shader = SKY
 	_world.sky = Sky.new()
 	_world.sky.sky_material = _sky
 	_world.sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -198,20 +282,23 @@ func _repaint() -> void:
 	var cloud := Color("0c0e13").lerp(Color("8f979f"), day)
 	top = top.lerp(cloud, _grey).lightened(_flash * 0.5)
 	horizon = horizon.lerp(cloud.lightened(0.1), _grey).lightened(_flash * 0.5)
-	_sky.sky_top_color = top
-	_sky.sky_horizon_color = horizon
-	_sky.ground_horizon_color = horizon
-	_sky.ground_bottom_color = horizon.darkened(0.5)
+	_sky.set_shader_parameter("top", top)
+	_sky.set_shader_parameter("horizon", horizon)
+	_sky.set_shader_parameter("cloud", cloud.lightened(0.08 * day + _flash * 0.5))
+	_sky.set_shader_parameter("grey", _grey)
+	_sky.set_shader_parameter("day", day)
+	_sky.set_shader_parameter("drift", fposmod(now, DAY) * 0.0006)
 
 	_world.ambient_light_color = Color("7f95d6").lerp(Color("dfe9f5"), day).lerp(Color("ffd9b8"), golden * 0.5)
 	_world.ambient_light_energy = lerpf(0.028, 0.4, day) * lerpf(1.0, 0.75, _grey) + _flash * 0.25
-	# There is always a little haze, so the ground melts into the horizon.
+	# There is always a little haze, so whatever is far away gets paler.
 	var foggy := weather == "fog"
-	_world.fog_depth_begin = 5.0 if foggy else 25.0
-	_world.fog_depth_end = 26.0 if foggy else 170.0
+	_world.fog_depth_begin = 5.0 if foggy else 40.0
+	_world.fog_depth_end = 26.0 if foggy else 420.0
 	_world.fog_light_color = cloud.lightened(0.15 * day) if foggy else horizon
 	_world.fog_sky_affect = 1.0 if foggy else 0.0
 	if is_inside_tree():
+		get_tree().call_group("dusk", "dusk", 1.0 - smoothstep(0.1, 0.55, day), hour() < 6.0 or hour() > 23.0)
 		get_tree().call_group("walls", "let_in", horizon.lerp(Color.WHITE, 0.45), 0.85 * day * lerpf(1.0, 0.6, _grey) + _flash)
-	_ground.set_shader_parameter("snow", _snow)
+	RenderingServer.global_shader_parameter_set("snow", _snow)
 	_ground.set_shader_parameter("wet", _wet)
