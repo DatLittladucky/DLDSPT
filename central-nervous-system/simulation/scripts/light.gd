@@ -50,7 +50,7 @@ func _lit(part: MeshInstance3D) -> void:
 
 ## Hangs from the ceiling: put the node at ceiling height.
 func _build_ceiling() -> void:
-	Shapes.tube(self, 0.09, 0.04, Vector3(0, -0.02, 0), Color("c9c5bb"))
+	Shapes.tube(self, 0.09, 0.04, Vector3(0, -0.02, 0), Color("f0ede6"))
 	_lit(Shapes.tube(self, 0.19, 0.07, Vector3(0, -0.07, 0), _glass, 0.23))
 	_bulb.position.y = -0.22
 
@@ -118,6 +118,10 @@ func put_back(saved: Dictionary) -> void:
 
 func touch() -> void:
 	change(not on, null, null, BY_HAND)
+
+
+func touch_does() -> String:
+	return "switch it on or off"
 
 
 func _goal() -> float:

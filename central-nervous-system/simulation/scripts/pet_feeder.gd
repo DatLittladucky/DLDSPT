@@ -99,6 +99,10 @@ func touch() -> void:
 	reported.emit("feeder_refilled", {"feeder": id, "room": room}, false)
 
 
+func touch_does() -> String:
+	return "fill it up"
+
+
 func save() -> Dictionary:
 	return {"hopper": hopper, "bowl": bowl, "last_fed": last_fed}
 

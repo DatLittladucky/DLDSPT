@@ -34,6 +34,7 @@ func _ready() -> void:
 		push_error("%s: there is no furniture of kind '%s'" % [name, kind])
 		return
 	call("_build_" + kind)
+	Shapes.weld(self)
 	if in_the_way:
 		Shapes.collide(self, size, Vector3(0, size.y / 2, 0))
 
@@ -371,12 +372,16 @@ func _build_bush() -> void:
 		_leaves(0.36, x, 0.28 + 0.1 * cos(x * 5.0), x * 0.3, Color("3f6630"))
 
 
+static var _foliage: ShaderMaterial
+
+
 func _leaves(radius: float, x: float, y: float, z: float, tint: Color) -> void:
-	var look := ShaderMaterial.new()
-	look.shader = FOLIAGE
-	look.set_shader_parameter("color", tint)
-	look.set_shader_parameter("raggedness", radius * 0.6)
-	_ball(radius, x, y, z, look).mesh.radial_segments = 32
+	if _foliage == null:
+		_foliage = ShaderMaterial.new()
+		_foliage.shader = FOLIAGE
+	var ball := _ball(radius, x, y, z, _foliage)
+	ball.mesh.radial_segments = 32
+	ball.set_meta("tint", Color(tint, radius * 0.6))  # how ragged it is goes along with the colour
 
 
 ## The house across the street, front towards +Z. It's only ever seen from a distance.

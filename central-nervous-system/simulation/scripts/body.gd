@@ -69,6 +69,7 @@ func build_person(look: Dictionary) -> void:
 		var knee := _joint(hip, "knee_" + tag, Vector3(0, -0.43, 0))
 		Shapes.capsule(knee, 0.06, 0.46, Vector3(0, -0.2, 0), look.trousers)
 		Shapes.box(knee, Vector3(0.095, 0.075, 0.26), Vector3(0, -0.45, -0.05), Color("2a2522"))
+	_weld_limbs()
 
 
 func build_pet(cat: bool, fur: Color) -> void:
@@ -99,8 +100,14 @@ func build_pet(cat: bool, fur: Color) -> void:
 			Shapes.ball(leg, 0.04, Vector3(0, -0.295, -0.02), pale)
 	var tail := _joint(hips, "tail", Vector3(0, 0.05, 0.27))
 	Shapes.capsule(tail, 0.022, 0.4 if cat else 0.27, Vector3(0, 0.16 if cat else 0.1, 0.05), fur.darkened(0.1)).rotation.x = 0.35
+	_weld_limbs()
 	if cat:
 		scale = Vector3.ONE * 0.68
+
+
+func _weld_limbs() -> void:
+	for joint: Node3D in _joints.values():
+		Shapes.weld(joint)
 
 
 func _process(delta: float) -> void:

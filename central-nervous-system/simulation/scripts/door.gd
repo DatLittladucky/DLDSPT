@@ -47,12 +47,13 @@ func _ready() -> void:
 		_lock_light = Shapes.paint(Color.RED, 2.0)
 		var pad := StaticBody3D.new()
 		pad.collision_layer = Layers.TOUCHABLE
-		pad.set_meta("lock_of", self)
+		pad.set_meta("lock", true)
 		_leaf.add_child(pad)
 		Shapes.collide(pad, Vector3(0.12, 0.2, 0.12), Vector3(width - 0.09, 1.2, 0))
 		Shapes.box(_leaf, Vector3(0.08, 0.16, 0.09), Vector3(width - 0.09, 1.2, 0), Color("22242a"))
 		Shapes.box(_leaf, Vector3(0.04, 0.025, 0.1), Vector3(width - 0.09, 1.25, 0), _lock_light)
 		_show_lock()
+	Shapes.weld(_leaf)
 	_probe.size = Vector3(width - 0.12, TALL - 0.1, 0.05)
 	angle = absf(swing) if starts_open else 0.0
 	_goal = angle
@@ -127,6 +128,10 @@ func put_back(saved: Dictionary) -> void:
 
 func touch() -> void:
 	set_open(not is_open(), BY_HAND)
+
+
+func touch_does() -> String:
+	return "open or shut it"
 
 
 ## Somebody tries the handle. Returns whether the door would open.

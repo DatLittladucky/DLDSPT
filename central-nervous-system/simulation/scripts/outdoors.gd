@@ -99,6 +99,7 @@ func _build_ground() -> void:
 func _build_sky() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = 45.0
 	add_child(_sun)
 	_world = Environment.new()
@@ -130,13 +131,13 @@ func _make_it_fall(kind: String) -> Array[CPUParticles3D]:
 		emitter.gravity = Vector3.ZERO
 		var mesh := BoxMesh.new()
 		if kind == "snow":
-			mesh.size = Vector3(0.035, 0.035, 0.035)
+			mesh.size = Vector3(0.02, 0.02, 0.02)
 			mesh.material = Shapes.paint(Color(1, 1, 1, 0.9))
 			emitter.spread = 25.0
 			emitter.initial_velocity_min = 0.9
 			emitter.initial_velocity_max = 1.4
 			emitter.lifetime = 7.0
-			emitter.amount = int(strip.get_area() * 3.0)
+			emitter.amount = int(strip.get_area() * 5.0)
 		else:
 			mesh.size = Vector3(0.008, 0.45, 0.008)
 			mesh.material = Shapes.paint(Color(0.75, 0.82, 0.95, 0.35))

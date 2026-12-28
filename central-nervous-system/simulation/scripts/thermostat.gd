@@ -56,6 +56,10 @@ func touch() -> void:
 	adjust(null, MODES[(MODES.find(mode) + 1) % MODES.size()], BY_HAND)
 
 
+func touch_does() -> String:
+	return "change its mode"
+
+
 func save() -> Dictionary:
 	return {"target": target, "mode": mode}
 

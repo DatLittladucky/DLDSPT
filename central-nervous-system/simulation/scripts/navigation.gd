@@ -114,6 +114,13 @@ func somewhere(room: Node3D, who: int) -> Vector3:
 	return room.center()
 
 
+## The closest place to a point where somebody can stand.
+func closest(point: Vector3, who: int) -> Vector3:
+	refresh()
+	var cell := _free_cell(_maps[who], point)
+	return point if cell == NOWHERE or cell == cell_of(point) else point_of(cell)
+
+
 ## The free cell closest to a point, preferring the same room. Furniture has none of its own.
 func _free_cell(map: AStarGrid2D, point: Vector3) -> Vector2i:
 	var cell := cell_of(point)

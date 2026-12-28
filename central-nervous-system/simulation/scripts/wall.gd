@@ -42,6 +42,7 @@ func _ready() -> void:
 		_frame(gap)
 		from = gap.y
 	_piece(from, length, 0.0, HEIGHT)
+	Shapes.weld(self)
 
 
 func _piece(from: float, to: float, bottom: float, top: float) -> void:

@@ -54,7 +54,6 @@ func _ready() -> void:
 	robot.collision_layer = Layers.ROOMBAS
 	robot.collision_mask = Layers.STRUCTURE | Layers.FURNITURE | Layers.DOORS | Layers.LIVING | Layers.ROOMBAS | Layers.LOOSE
 	robot.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	robot.set_meta("device", self)
 	add_child(robot)
 	var shape := CollisionShape3D.new()
 	shape.shape = CylinderShape3D.new()
@@ -66,6 +65,8 @@ func _ready() -> void:
 	Shapes.tube(robot, RADIUS - 0.012, 0.01, Vector3(0, 0.09, 0), color.lightened(0.18))
 	Shapes.tube(robot, 0.045, 0.02, Vector3(0, 0.1, 0.03), Color("0d0e11"))
 	Shapes.box(robot, Vector3(0.2, 0.03, 0.02), Vector3(0, 0.045, -RADIUS + 0.004), Color("0d0e11"))
+	Shapes.weld(self)
+	Shapes.weld(robot)
 	_light = Shapes.paint(Color.WHITE, 2.0)
 	Shapes.tube(robot, 0.016, 0.006, Vector3(0, 0.097, -0.07), _light)
 	robot.top_level = true
@@ -174,9 +175,9 @@ func _forget_job() -> void:
 func touch() -> void:
 	bin = 0.0
 	error = ""
-	if _caught:
+	if is_instance_valid(_caught):
 		_caught.free()
-		_caught = null
+	_caught = null
 	if state == "stuck":
 		state = "cleaning" if _job else "idle"
 	elif state in ["idle", "out_of_battery"]:
@@ -184,6 +185,10 @@ func touch() -> void:
 		_park()
 	_way.clear()
 	reported.emit("roomba_serviced", {"roomba": id}, false)
+
+
+func touch_does() -> String:
+	return "empty and untangle it"
 
 
 # ---------- getting on with it ----------

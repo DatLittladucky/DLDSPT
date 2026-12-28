@@ -19,3 +19,7 @@ func _ready() -> void:
 
 func touch() -> void:
 	reported.emit("doorbell", {"door": door, "room": room}, true)
+
+
+func touch_does() -> String:
+	return "ring it"

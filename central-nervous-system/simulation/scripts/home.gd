@@ -4,7 +4,8 @@ extends Node3D
 
 signal happened(event: String, data: Dictionary, alert: bool)
 signal command_started(id: String, action: String, args: Dictionary)
-signal command_finished(id: String, error: String, picture: Image, milliseconds: int)
+## `answer` is {ok, result} or {ok, error}, with the {picture} if there is one.
+signal command_finished(id: String, answer: Dictionary, milliseconds: int)
 
 const Device := preload("res://scripts/device.gd")
 const Dirt := preload("res://scripts/dirt.gd")
@@ -171,7 +172,7 @@ func room_at(point: Vector3) -> String:
 
 
 ## Let somebody in: a person, a dog or a cat. `looks` can set any of their colours.
-func welcome(kind: String, title: String, at: Vector3, looks := {}) -> Node3D:
+func welcome(kind: String, title: String, at: Vector3, looks := Living.random_looks(kind)) -> Node3D:
 	var being := Living.new()
 	being.kind = kind
 	being.title = title
@@ -190,6 +191,19 @@ func drop(kind: String, at: Vector3) -> RigidBody3D:
 	add_child(thing)
 	thing.global_position = at
 	return thing
+
+
+## Move a piece of furniture, along with the lamp or the pan on top of it.
+func move_furniture(piece: Node3D, there: Transform3D) -> void:
+	var on_top := (lights() + [trouble]).filter(func(thing: Node3D) -> bool:
+		if thing == null:
+			return false
+		var at := piece.to_local(thing.global_position)
+		return absf(at.x) < piece.size.x / 2 and absf(at.z) < piece.size.z / 2 and at.y > 0.2 and at.y < piece.size.y + 0.1)
+	var change := there * piece.global_transform.affine_inverse()
+	piece.global_transform = there
+	for thing: Node3D in on_top:
+		thing.global_transform = change * thing.global_transform
 
 
 func add_dirt(at: Vector3) -> void:
@@ -216,7 +230,7 @@ func save_state() -> Dictionary:
 		if kept:
 			state.devices[str(get_path_to(device))] = kept
 	for piece: Node3D in get_tree().get_nodes_in_group("furniture"):
-		state.furniture[str(get_path_to(piece))] = [piece.position.x, piece.position.z, piece.rotation.y]
+		state.furniture[str(get_path_to(piece))] = [piece.global_position.x, piece.global_position.z, piece.global_rotation.y]
 	return state
 
 
@@ -229,9 +243,7 @@ func restore(state: Dictionary) -> void:
 		var piece: Node3D = get_node_or_null(path)
 		var at: Array = state.furniture[path]
 		if piece:
-			piece.position.x = at[0]
-			piece.position.z = at[1]
-			piece.rotation.y = at[2]
+			move_furniture(piece, Transform3D(Basis(Vector3.UP, at[2]), Vector3(at[0], piece.global_position.y, at[1])))
 
 
 func _save() -> void:
@@ -259,9 +271,8 @@ func execute(message: Dictionary) -> Dictionary:
 	else:
 		answer = _refuse("The hub doesn't know the command '%s'." % action)
 	_save()  # before answering, so whatever Claude was told is still true after a restart
-	var picture: Image = answer.get("picture")
+	command_finished.emit(id, answer, Time.get_ticks_msec() - started)
 	answer.erase("picture")
-	command_finished.emit(id, answer.get("error", ""), picture, Time.get_ticks_msec() - started)
 	return answer
 
 

@@ -32,6 +32,11 @@ func touch() -> void:
 	pass
 
 
+## What that does, to finish the sentence "click to ...".
+func touch_does() -> String:
+	return ""
+
+
 func mains_changed() -> void:
 	pass
 

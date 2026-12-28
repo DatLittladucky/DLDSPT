@@ -10,6 +10,13 @@ const Navigation := preload("res://scripts/navigation.gd")
 const HUNGER_PER_SECOND := 1.0 / 40.0
 const MOST_DIRT := 60
 
+## Colours for guests nobody described.
+const SKINS := ["f1cfb5", "dba783", "b57a55", "8a5639", "5f3b27"]
+const HAIRS := ["1e1712", "4a3020", "8c5a2e", "c9a25a", "8f8f8f", "7a2f1b"]
+const SHIRTS := ["a8443d", "3d6ea8", "4b8a5c", "c79a3a", "7b5a96", "d6d2c6", "2f3a48"]
+const TROUSERS := ["2b3345", "4b4238", "5d6470", "1f2024", "6a5a44"]
+const FURS := {"dog": ["b5803f", "3b2b20", "d9c39a", "8a8178"], "cat": ["6d7078", "c98a4a", "2a2a2e", "e6dfd2"]}
+
 signal tick(delta: float)
 
 @export_enum("person", "dog", "cat") var kind := "person"
@@ -76,11 +83,18 @@ func _ready() -> void:
 		_live()
 
 
+static func random_looks(kind: String) -> Dictionary:
+	if kind != "person":
+		return {"fur": Color(FURS[kind].pick_random())}
+	return {"skin": Color(SKINS.pick_random()), "hair": Color(HAIRS.pick_random()), "long_hair": randf() < 0.5,
+		"shirt": Color(SHIRTS.pick_random()), "trousers": Color(TROUSERS.pick_random())}
+
+
 func is_person() -> bool:
 	return kind == "person"
 
 
-func _walker() -> int:
+func walker() -> int:
 	return Navigation.PERSON if is_person() else Navigation.ROBOT
 
 
@@ -111,7 +125,7 @@ func interrupt() -> void:
 func walk_to(target: Vector3) -> bool:
 	var before := _interruptions
 	await _get_up()
-	var way: PackedVector3Array = home.navigation.path(global_position, target, _walker())
+	var way: PackedVector3Array = home.navigation.path(global_position, target, walker())
 	var version: int = home.navigation.version
 	var speed := 2.4 if scared else (0.95 if is_person() else 1.05)
 	var look_again := 0.5
@@ -127,7 +141,7 @@ func walk_to(target: Vector3) -> bool:
 			look_again = 0.5
 			if home.navigation.refresh() != version:
 				version = home.navigation.version
-				way = home.navigation.path(global_position, target, _walker())
+				way = home.navigation.path(global_position, target, walker())
 				if way.is_empty():
 					arrived = false
 					break
@@ -392,7 +406,7 @@ func _live_as_a_pet() -> void:
 
 func _bowl_with_food() -> Node3D:
 	for feeder: Node3D in home.feeders():
-		if feeder.bowl > 1.0 and not home.navigation.path(global_position, feeder.to_global(Vector3(0, 0, 0.8)), _walker()).is_empty():
+		if feeder.bowl > 1.0 and not home.navigation.path(global_position, feeder.to_global(Vector3(0, 0, 0.8)), walker()).is_empty():
 			return feeder
 	return null
 
@@ -432,4 +446,4 @@ func _shed() -> void:
 
 func _somewhere(outside: bool) -> Vector3:
 	var places: Array = home.rooms().filter(func(r: Node) -> bool: return r.outdoors == outside)
-	return home.navigation.somewhere(places.pick_random(), _walker())
+	return home.navigation.somewhere(places.pick_random(), walker())

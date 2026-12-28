@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://scripts/trouble.gd" id="trouble"]
 [ext_resource type="Script" path="res://scripts/loose.gd" id="loose"]
 [ext_resource type="Script" path="res://scripts/living.gd" id="living"]
+[ext_resource type="Script" path="res://scripts/spectator.gd" id="spectator"]
 
 [node name="Home" type="Node3D"]
 script = ExtResource("home")
@@ -1136,6 +1137,5 @@ title = "Miso"
 fur = Color(0.4275, 0.4392, 0.4706, 1)
 hunger = 25.0
 
-[node name="Overview" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.6157, 0.788, 0, -0.788, 0.6157, 6.5, 13.5, 19)
-cull_mask = 1
+[node name="Spectator" type="Node3D" parent="."]
+script = ExtResource("spectator")

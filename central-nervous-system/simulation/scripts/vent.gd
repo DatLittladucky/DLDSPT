@@ -19,6 +19,7 @@ func _ready() -> void:
 	Shapes.box(self, Vector3(0.5, 0.02, 0.25), Vector3(0, -0.01, 0), Color("f3f1ec"))
 	for i in 5:
 		Shapes.box(self, Vector3(0.44, 0.015, 0.012), Vector3(0, -0.025, -0.08 + i * 0.04), Color("8d9095"))
+	Shapes.weld(self)
 	_strip = Node3D.new()
 	_strip.position = Vector3(0.12, -0.03, 0)
 	add_child(_strip)

@@ -1,8 +1,6 @@
 shader_type spatial;
-// Turns a smooth ball into something that passes for leaves.
-
-uniform vec3 color : source_color = vec3(0.2, 0.4, 0.15);
-uniform float raggedness = 0.35;
+// Turns smooth balls into something that passes for leaves. The vertex colour says which green,
+// and its alpha how ragged.
 
 varying vec3 spot;
 
@@ -21,12 +19,13 @@ float noise(vec3 p) {
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float bump = noise(spot * 3.2) * 0.6 + noise(spot * 8.0) * 0.4;
-	VERTEX += NORMAL * (bump - 0.55) * raggedness;
+	VERTEX += normalize(NORMAL) * (bump - 0.55) * COLOR.a;
 }
 
 void fragment() {
 	float leaves = noise(spot * 13.0) * 0.55 + noise(spot * 34.0) * 0.45;
-	ALBEDO = color * mix(0.25, 1.5, leaves) * mix(0.8, 1.15, noise(spot * 1.7));
+	vec3 green = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = green * mix(0.25, 1.5, leaves) * mix(0.8, 1.15, noise(spot * 1.7));
 	vec3 lean = vec3(noise(spot * 17.0), noise(spot * 17.0 + 40.0), noise(spot * 17.0 + 80.0)) - 0.5;
 	NORMAL = normalize(NORMAL + lean * 1.3);
 	ROUGHNESS = 1.0;

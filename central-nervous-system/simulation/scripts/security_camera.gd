@@ -60,6 +60,7 @@ func _build_body() -> void:
 	_neck.add_child(_head)
 	Shapes.box(_head, Vector3(0.09, 0.09, 0.17), Vector3(0, 0, 0), Color("f2f2f2"))
 	Shapes.tube(_head, 0.036, 0.03, Vector3(0, 0, -0.095), Color("0d0e12")).rotation.x = PI / 2
+	Shapes.weld(_head)
 	_recording = Shapes.paint(Color("2f6fff"), 1.5)
 	Shapes.ball(_head, 0.008, Vector3(0.032, 0.034, -0.088), _recording)
 
