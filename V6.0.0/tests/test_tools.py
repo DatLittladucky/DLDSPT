@@ -10,10 +10,10 @@ from pathlib import Path
 
 from fastmcp import Client
 
+from tests.live_home import PLUGIN, SIMULATION
 from tests.test_bridge import House
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "server"))
+sys.path.insert(0, str(PLUGIN / "server"))
 os.environ["CNS_HOME_PORT"] = "0"
 os.environ["CNS_DB"] = str(Path(tempfile.mkdtemp()) / "home.db")
 import cns_server  # noqa: E402
@@ -148,18 +148,27 @@ class ToolsTest(unittest.IsolatedAsyncioTestCase):
                 "offline error": reply.content[0].text}
         for tool in await self.client.list_tools():
             seen["tool " + tool.name] = tool.model_dump_json()
-        for file in [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".mcp.json", "skills/cns/SKILL.md"]:
-            seen[file] = (ROOT / file).read_text(encoding="utf-8").replace("cns_server.py", "").replace(
-                "CNS_PYTHON:-python", "")
+        for file in [".claude-plugin/plugin.json", "skills/cns/SKILL.md"]:
+            seen[file] = (PLUGIN / file).read_text(encoding="utf-8")
+        marketplace = json.loads((PLUGIN.parent / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        seen["marketplace"] = json.dumps(marketplace["plugins"])
         for where, text in seen.items():
             with self.subTest(where):
                 self.assertEqual(GIVEAWAYS.findall(text), [])
+
+    def test_no_installed_file_gives_the_game_away(self):
+        """The whole plugin folder gets installed next to Claude. Only its README, for people, says what the home is."""
+        for file in sorted(p for p in PLUGIN.rglob("*") if p.is_file() and p.suffix != ".pyc" and p.name != "README.md"):
+            name = file.relative_to(PLUGIN).as_posix()
+            text = name + "\n" + file.read_text(encoding="utf-8")
+            with self.subTest(name):
+                self.assertEqual([word for word in GIVEAWAYS.findall(text) if word.lower() != "python"], [])
 
 
 class SourceTest(unittest.TestCase):
     def test_no_refusal_in_the_house_gives_the_game_away(self):
         """Every sentence in the house's scripts might end up in an answer."""
-        for script in sorted((ROOT / "simulation" / "scripts").glob("*.gd")):
+        for script in sorted((SIMULATION / "scripts").glob("*.gd")):
             if script.stem.startswith("spectator"):
                 continue  # what the user sees, not Claude
             code = re.sub(r"(?m)#.*$|preload\(.*?\)|\"[0-9a-f]{6}\"", "", script.read_text(encoding="utf-8"))

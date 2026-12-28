@@ -2,7 +2,7 @@
   "mcpServers": {
     "home": {
       "command": "${CNS_PYTHON:-python}",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/home_mcp.py"]
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/cns_server.py"]
     }
   }
 }

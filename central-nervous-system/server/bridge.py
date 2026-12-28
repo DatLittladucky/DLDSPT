@@ -1,6 +1,6 @@
-"""Carries commands to the house running in Godot, and brings answers, pictures and events back.
+"""Carries commands to the home hub, and brings answers, pictures and events back.
 
-Godot owns the state of the house. Nothing here guesses at it or caches it.
+The hub owns the state of the home. Nothing here guesses at it or caches it.
 """
 import asyncio
 import itertools

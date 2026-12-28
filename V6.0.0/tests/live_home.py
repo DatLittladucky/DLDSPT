@@ -18,8 +18,9 @@ from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
-SIMULATION = ROOT / "simulation"
+V6 = Path(__file__).resolve().parent.parent
+SIMULATION = V6 / "Resources" / "smart_home"
+PLUGIN = V6.parent / "central-nervous-system"
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or shutil.which("godot4")
 
 
@@ -49,7 +50,7 @@ class LiveHome:
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
         self.log = open(Path(self.folder.name) / "godot.log", "w+")
-        self.client = Client(StdioTransport(sys.executable, [str(ROOT / "server" / "cns_server.py")], env=self.env,
+        self.client = Client(StdioTransport(sys.executable, [str(PLUGIN / "server" / "cns_server.py")], env=self.env,
                                             log_file=Path(self.folder.name) / "mcp.log"))
         self._run(self.client.__aenter__())
 

@@ -8,11 +8,12 @@ import struct
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "central-nervous-system" / "server"))
 from bridge import Bridge, HomeError, Picture  # noqa: E402
 from store import Store  # noqa: E402
 

@@ -1,6 +1,6 @@
 ---
 name: cns
-description: Run the user's home (roomba, lights, thermostat, door locks, sensors) and everyday tasks from a plain-language request. Use for "clean my room", "I'm going to bed", "is the door locked", "/cns status", or any /cns request.
+description: Look after the user's home (lights, doors and locks, heating, cameras, roombas, pet feeders, sensors) and everyday tasks from a plain-language request. Use for "clean my room", "who's at the door", "I'm going to bed", "did the cat eat", "is the front door locked", "/cns status", or any /cns request.
 ---
 
 # Central Nervous System
@@ -8,24 +8,30 @@ description: Run the user's home (roomba, lights, thermostat, door locks, sensor
 Work out what the user wants, do it with the tools you have, and report back in a line or two.
 
 ## Home
-- Start with `home_status` unless you already know the current state.
-- "My room" means the bedroom.
-- `roomba_clean` only starts the job. Call `roomba_wait` until it finishes or needs help.
-- If the roomba is stuck or its bin is full, you can't fix it remotely. Tell the user what's
-  wrong and which room it's in, then wait for them.
-- A door that is open can't be locked. Say which one needs closing.
-- After changing locks, check the result and report what the lock says, not what you asked for.
-- "Going to bed": lights off, doors locked, thermostat to 66, unless they've said otherwise.
-- "Leaving": lights off, doors locked, thermostat to 62.
+- Start with `get_home_status` unless you already know the current state. It has the ids of every
+  room and device. "My room" means the bedroom.
+- Devices only know about themselves. To find out what is going on, take a `camera_snapshot`, look at
+  it, and tell the user what you actually see. If you can't make something out, turn or zoom the
+  camera and look again. Say so if you still aren't sure.
+- `alerts` in an answer just happened. Look into them, even if the user asked for something else.
+- `roomba_clean` only starts the job. Call `roomba_wait` until it is done or needs help. You can't free
+  a stuck roomba or empty its bin: say which room it's in and what it needs, and wait for the user.
+- A door has to be closed before it can be locked. After locking up, report what the answer says,
+  not what you asked for.
+- Before feeding a pet, check when it was last fed and what is still in the bowl.
+- Going to bed: lights off, outside doors closed and locked, 66 °F, unless they've said otherwise.
+- Leaving: the same, but 62 °F.
+- Keeping an eye on things: call `wait_for_events` again and again, and look through the nearest
+  camera when something happens.
 
 ## `/cns status`
 Give a short rundown: the home, today's calendar, email that needs a reply, and the current
 git repository. Skip whatever you have no tools for, and don't guess at it.
 
 ## Ask first
-Get a yes before unlocking a door, sending a message, deleting anything, or pushing code.
-A request that names the action is a yes for that action. Do everything else without asking.
+Get a yes before unlocking or opening an outside door, sending a message, deleting anything, or
+pushing code. A request that names the action is a yes for that action. Do everything else without asking.
 
 ## Errors
-If the home hub can't be reached, tell the user to open Smart Home from the DLDSPT menu.
-Never report something as done when the tool returned an error.
+If the home hub is offline, ask the user to start it. Never report something as done when the tool
+returned an error.
