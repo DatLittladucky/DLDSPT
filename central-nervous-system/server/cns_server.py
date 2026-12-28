@@ -154,6 +154,17 @@ async def set_thermostat(
     return await ask("set_thermostat", target_c=target_c, mode=mode)
 
 
+# ---------- emergencies ----------
+@mcp.tool(annotations={**ACT, "idempotentHint": False})
+async def call_999(
+    service: Annotated[Literal["police", "fire", "ambulance"], Field(description="Who is needed.")],
+    reason: Annotated[str, Field(min_length=3, max_length=200, description="What is happening, in a sentence.")],
+) -> dict:
+    """Ask for police, firefighters or an ambulance through the home system. Only for a real emergency at
+    home, or when the user asks. It is no substitute for a phone: tell anyone in danger to ring 999 too."""
+    return await ask("call_999", service=service, reason=reason)
+
+
 # ---------- pets and cleaning ----------
 @mcp.tool(annotations={**ACT, "idempotentHint": False})
 async def feed_pets(

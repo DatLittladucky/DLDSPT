@@ -15,6 +15,14 @@ const KINDS := {
 	"sock": "Dropped sock",
 }
 const STREET := Vector3(-13, 0, 5.4)
+const Yard := preload("res://scripts/yard.gd")
+## Where they pull up, and what arrives.
+const KERB_SIDE := Vector3(-10.1, 0, 8.0)
+const SERVICES := {
+	"police": {"who": "Police officer", "paint": Color("d9dde0"), "stripe": Color("c8e52b"), "shirt": Color("1d2127")},
+	"fire": {"who": "Firefighter", "paint": Color("b3121b"), "stripe": Color("e8d02a"), "shirt": Color("a8874a")},
+	"ambulance": {"who": "Paramedic", "paint": Color("e2d422"), "stripe": Color("1f7a3a"), "shirt": Color("2c5c3d")},
+}
 const OVER_THE_FENCE := Vector3(19.4, 0, 13.0)
 ## How fast smoke clears per second in a closed house, and how much an open door adds.
 const STUFFY := 0.002
@@ -160,6 +168,51 @@ func _ransack(burglar: Node3D) -> void:
 		if await burglar.walk_to(home.navigation.somewhere(home.room(room), Navigation.PERSON)):
 			burglar.pose = "busy"
 			await burglar.stay(randf_range(5, 10))
+
+
+# ---------- help ----------
+## Sends a vehicle and somebody to the door. False if that service is already out.
+func send_help(service: String) -> bool:
+	if home.has_node("Responder_" + service):
+		return false
+	var vehicle := StaticBody3D.new()
+	vehicle.set_script(Yard)
+	vehicle.name = "Responder_" + service
+	vehicle.kind = "car"
+	vehicle.color = SERVICES[service].paint
+	vehicle.position = KERB_SIDE + Vector3(0, 0, SERVICES.keys().find(service) * 5.5)
+	vehicle.visible = false
+	home.add_child(vehicle)
+	_attend(service, vehicle)
+	return true
+
+
+func _attend(service: String, vehicle: Node3D) -> void:
+	var looks: Dictionary = SERVICES[service]
+	await get_tree().create_timer(randf_range(20, 40), false, true).timeout
+	vehicle.visible = true
+	Shapes.box(vehicle, Vector3(1.86, 0.16, 3.6), Vector3(0, 0.62, 0), looks.stripe)
+	var lamp := Shapes.box(vehicle, Vector3(1.0, 0.12, 0.3), Vector3(0, 1.7, -0.3), Color("2a6bff"))
+	var blue := Shapes.paint(Color("2a6bff"))
+	blue.emission_enabled = true
+	blue.emission = Color("2a6bff")
+	lamp.material_override = blue
+	var flash := create_tween().bind_node(vehicle).set_loops()
+	flash.tween_property(blue, "emission_energy_multiplier", 4.0, 0.25)
+	flash.tween_property(blue, "emission_energy_multiplier", 0.0, 0.25)
+	home.report("emergency_vehicle_arrived", {"service": service}, true)
+	var helper := _visitor(looks.who, STREET, {"shirt": looks.shirt, "trousers": Color("17191d"), "long_sleeves": true, "extras": {"uniform": true}})
+	var bell: Node3D = home.doorbell()
+	if await helper.walk_to(bell.to_global(Vector3(0, 0, 0.6))):
+		helper.face(bell.global_position)
+		helper.pose = "reach"
+		await helper.stay(0.8)
+		bell.touch()
+		helper.pose = "stand"
+		await helper.stay(randf_range(30, 50))
+	await helper.walk_to(STREET)
+	helper.queue_free()
+	vehicle.queue_free()
 
 
 # ---------- accidents ----------

@@ -33,6 +33,8 @@ CALLS = [
     ("set_lock", {"door": "front", "locked": True}, {"action": "set_lock", "door": "front", "locked": True}),
     ("set_thermostat", {"target_c": 21.5, "mode": "auto"},
      {"action": "set_thermostat", "target_c": 21.5, "mode": "auto"}),
+    ("call_999", {"service": "fire", "reason": "smoke in the kitchen"},
+     {"action": "call_999", "service": "fire", "reason": "smoke in the kitchen"}),
     ("feed_pets", {"feeder": "kitchen", "portions": 2}, {"action": "feed_pets", "feeder": "kitchen", "portions": 2}),
     ("roomba_clean", {"roomba": "rosie", "room": "kitchen"},
      {"action": "roomba_clean", "roomba": "rosie", "room": "kitchen"}),

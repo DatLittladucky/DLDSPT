@@ -33,6 +33,7 @@ var _commands := {
 	"set_lock": _set_lock,
 	"set_thermostat": _set_thermostat,
 	"feed_pets": _feed_pets,
+	"call_999": _call_999,
 	"roomba_clean": _roomba_clean,
 	"roomba_stop": _roomba_stop,
 	"roomba_dock": _roomba_dock,
@@ -427,6 +428,20 @@ func _set_thermostat(args: Dictionary) -> Dictionary:
 	untouched = false
 	var problem: String = thermostat().adjust(args.get("target_c"), args.get("mode"), Device.BY_APP)
 	return _refuse(problem) if problem else _done(thermostat().status())
+
+
+func _call_999(args: Dictionary) -> Dictionary:
+	var wrong := _check(args, {"service": ["police", "fire", "ambulance"], "reason": TYPE_STRING}, ["service", "reason"])
+	if wrong:
+		return _refuse(wrong)
+	var service: String = args.service
+	if not trouble.send_help(service):
+		return _refuse("The %s service has already been asked for and is on the way or here." % service)
+	untouched = false
+	report("emergency_call", {"service": service, "reason": args.reason, "by": Device.BY_APP})
+	# Nothing here can ring anyone. Whoever hears this must not be left thinking that it did.
+	return _done({"service": service, "status": "requested",
+		"note": "Sent through the home system. This is no substitute for a phone call: if anyone is in danger, ring 999 from a phone."})
 
 
 func _feed_pets(args: Dictionary) -> Dictionary:

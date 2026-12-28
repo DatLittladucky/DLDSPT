@@ -141,3 +141,18 @@ func test_people_bend_forwards_to_look_at_things() -> void:
 		if pose == "phone":
 			var seen: Vector3 = person.to_local(person._body.phone.global_position)
 			check(seen.y > 0.9 and seen.y < 1.4 and seen.z < -0.15, "phone held at %s" % seen)
+
+
+func test_calling_999_brings_them_to_the_door() -> void:
+	var answer := await ask("call_999", {"service": "fire", "reason": "smoke in the kitchen"})
+	equal(answer.service, "fire", "who was asked for")
+	check("999" in answer.note, "it must say it is no substitute for a real call: %s" % answer)
+	check("already" in await refusal("call_999", {"service": "fire", "reason": "again"}), "asking twice")
+	await until(func() -> bool: return times_heard("emergency_vehicle_arrived", {"service": "fire"}) == 1, 90, "a fire engine")
+	await until(func() -> bool: return times_heard("doorbell") == 1, 120, "a knock at the door")
+	await until(func() -> bool: return _strangers().is_empty() and not home.has_node("Responder_fire"), 300, "them leaving")
+
+
+func test_999_needs_a_service_and_a_reason() -> void:
+	check("service" in await refusal("call_999", {"service": "coastguard", "reason": "x"}), "unknown service")
+	check("reason" in await refusal("call_999", {"service": "police"}), "no reason")

@@ -41,6 +41,7 @@ If the `home` server doesn't start, `python` is probably missing from your PATH 
 ## What Claude can do
 Read the whole home; take pictures with seven security cameras and turn or zoom them; switch and
 tint lights; open, close and lock doors; set the thermostat; feed the pets; send two roombas out;
+ask for police, fire or an ambulance inside the simulation (it never contacts anyone);
 wait for things to happen and look up what happened before.
 
 To play with the house yourself (fly around, move furniture, let in visitors, start a fire alarm),
