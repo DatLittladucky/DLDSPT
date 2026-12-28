@@ -156,3 +156,29 @@ func test_calling_999_brings_them_to_the_door() -> void:
 func test_999_needs_a_service_and_a_reason() -> void:
 	check("service" in await refusal("call_999", {"service": "coastguard", "reason": "x"}), "unknown service")
 	check("reason" in await refusal("call_999", {"service": "police"}), "no reason")
+
+
+func test_firefighters_get_in_past_a_locked_door_and_put_the_fire_out() -> void:
+	await ask("set_lock", {"door": "front", "locked": true})
+	home.trouble.start("smoke")
+	await ask("call_999", {"service": "fire", "reason": "smoke in the kitchen"})
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "fire", "outcome": "fire_put_out"}) == 1, 200, "the fire going out")
+	check(home.trouble.haze < 0.3, "the smoke should be clearing: %.2f" % home.trouble.haze)
+	await until(func() -> bool: return not home.has_node("Responder_fire"), 300, "them leaving")
+	check(home.door("front").locked, "and locking up behind them")
+
+
+func test_police_catch_a_burglar() -> void:
+	await ask("set_lock", {"door": "back", "locked": false})
+	await ask("call_999", {"service": "police", "reason": "someone in the garden"})
+	await until(func() -> bool: return times_heard("emergency_vehicle_arrived", {"service": "police"}) == 1, 90, "a police car")
+	home.trouble.start("burglar")
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "police", "outcome": "intruder_arrested"}) == 1, 200, "an arrest")
+	await get_tree().process_frame
+	check(_strangers().all(func(s: Node) -> bool: return s.title != "Burglar"), "the burglar is gone")
+
+
+func test_paramedic_comes_in_to_see_somebody() -> void:
+	home.welcome("person", "Alex", home.navigation.somewhere(home.room("living_room"), 0))
+	await ask("call_999", {"service": "ambulance", "reason": "someone fell"})
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "ambulance", "outcome": "patient_seen"}) == 1, 250, "the paramedic")

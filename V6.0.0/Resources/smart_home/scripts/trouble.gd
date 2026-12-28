@@ -209,10 +209,70 @@ func _attend(service: String, vehicle: Node3D) -> void:
 		await helper.stay(0.8)
 		bell.touch()
 		helper.pose = "stand"
-		await helper.stay(randf_range(30, 50))
+		await helper.stay(3.0)
+	# It's an emergency, so they don't wait to be let in.
+	var front: Node3D = home.door("front")
+	var was_locked: bool = front.locked
+	if was_locked:
+		await front.set_locked(false, "manual")
+	var outcome: String = await call("_help_from_" + service, helper)
+	if outcome:
+		home.report("emergency_help", {"service": service, "outcome": outcome}, true)
+	await helper.stay(5.0)
 	await helper.walk_to(STREET)
+	if was_locked:
+		await front.set_open(false, "manual")
+		await front.set_locked(true, "manual")
 	helper.queue_free()
 	vehicle.queue_free()
+
+
+## Each of these returns what was done, or nothing if they couldn't get there.
+func _help_from_fire(helper: Node3D) -> String:
+	if not await helper.walk_to(_beside(global_position)):
+		return ""
+	helper.face(global_position)
+	helper.pose = "busy"
+	await helper.stay(4.0)
+	helper.pose = "stand"
+	var was_burning := _burning > 0.0 or haze > 0.05
+	_burning = 0.0
+	haze *= 0.25
+	return "fire_put_out" if was_burning else "no_fire_found"
+
+
+func _help_from_police(helper: Node3D) -> String:
+	for attempt in 12:  # a burglar moves about, so keep after them
+		var burglar := _somebody(func(b: Node) -> bool: return b.title == "Burglar")
+		if burglar == null:
+			break
+		if await helper.walk_to(_beside(burglar.global_position)) and is_instance_valid(burglar):
+			if helper.global_position.distance_to(burglar.global_position) < 3.0:
+				burglar.queue_free()
+				return "intruder_arrested"
+		await helper.stay(1.0)
+	return "searched_nobody_found" if await helper.walk_to(_beside(home.door("front").global_position)) else ""
+
+
+func _help_from_ambulance(helper: Node3D) -> String:
+	var patient := _somebody(func(b: Node) -> bool: return b.is_person() and not b.obedient)
+	if patient == null or not await helper.walk_to(_beside(patient.global_position)):
+		return ""
+	helper.face(patient.global_position)
+	helper.pose = "busy"
+	await helper.stay(10.0)
+	helper.pose = "stand"
+	return "patient_seen"
+
+
+func _somebody(wanted: Callable) -> Node3D:
+	var found: Array = home.living().filter(func(b: Node) -> bool: return not b.is_queued_for_deletion() and wanted.call(b))
+	return found[0] if found else null
+
+
+## Somewhere to stand next to a thing.
+func _beside(at: Vector3) -> Vector3:
+	return home.navigation.closest(at * Vector3(1, 0, 1), Navigation.PERSON)
 
 
 # ---------- accidents ----------
