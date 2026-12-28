@@ -38,6 +38,12 @@ If the `home` server doesn't start, `python` is probably missing from your PATH 
 | `CNS_HOME_PORT` | Port for the house; set it for DLDSPT and Claude Code alike | `8765` |
 | `CNS_DB` | Where history and the house's state are kept | `~/.cns/home.db` |
 
+To update later, pull the code, run these, then restart Claude Code:
+```
+claude plugin marketplace update dldspt
+claude plugin update central-nervous-system@dldspt
+```
+
 ## What Claude can do
 Read the whole home; take pictures with seven security cameras and turn or zoom them; switch and
 tint lights; open, close and lock doors; set the thermostat; feed the pets; send two roombas out;
