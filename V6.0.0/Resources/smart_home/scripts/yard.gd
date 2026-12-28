@@ -75,19 +75,20 @@ func _tree(called: String, green: Color, gold: Color, card: float, cards: int) -
 func _in_leaf(crown: Array, green: Color, gold: Color, card: float, cards: int, variant: int) -> void:
 	var left := Manchester.leaves(today)
 	if left > 0.04:
-		_leaves(crown.map(func(clump: Array) -> Array: return clump + [int(cards * left)]), _main(green).lerp(gold, Manchester.turned(today)), card, variant)
+		# A clump is where most of its twigs end, so its leaves reach a bit further.
+		_leaves(crown.map(func(clump: Array) -> Array: return [clump[0], clump[1] * 1.35, int(cards * left)]), _main(green).lerp(gold, Manchester.turned(today)), card, variant)
 
 
 ## An oak: short and broad.
 func _build_oak() -> void:
 	size = Vector3(0.6, 3.0, 0.6)
-	_tree("oak", LEAVES, GOLD, 0.42, 52)
+	_tree("oak", LEAVES, GOLD, 0.48, 66)
 
 
 ## A silver birch: thin, pale and a bit see-through.
 func _build_birch() -> void:
 	size = Vector3(0.4, 3.0, 0.4)
-	_tree("birch", Color("5b6b34"), Color("a98a2f"), 0.22, 40)
+	_tree("birch", Color("5b6b34"), Color("a98a2f"), 0.27, 54)
 
 
 ## A bush that has been left to it.
