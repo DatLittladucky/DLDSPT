@@ -5,6 +5,7 @@ extends StaticBody3D
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const LOOK := preload("res://shaders/wall.gdshader")
+const WINDOW := preload("res://shaders/window.gdshader")
 const HEIGHT := 2.6
 const THICKNESS := 0.14
 
@@ -19,6 +20,7 @@ const THICKNESS := 0.14
 ## Parts that block the way on foot, as [from, to] along the wall.
 var solid_spans: Array[Vector2] = []
 var _look: ShaderMaterial
+var _glass: ShaderMaterial
 var _daylight: Array[SpotLight3D] = []
 
 
@@ -72,11 +74,17 @@ func _frame(gap: Vector4) -> void:
 	Shapes.box(self, Vector3(wide + 0.1, 0.05, deep + 0.08), Vector3(middle, gap.z, 0), white)
 	Shapes.box(self, Vector3(0.03, gap.w - gap.z, 0.04), Vector3(middle, (gap.z + gap.w) / 2, 0), white)
 	var pane := Vector3(wide, gap.w - gap.z, 0.02)
-	var glass := Shapes.slab(self, pane, Vector3(middle, (gap.z + gap.w) / 2, 0), Color(0.7, 0.85, 1.0, 0.1))
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Shapes.collide(self, pane, glass.position)
-	if front_outdoors != back_outdoors:
-		_light_from(glass.position, pane.x * pane.y)
+	var at := Vector3(middle, (gap.z + gap.w) / 2, 0)
+	Shapes.collide(self, pane, at)
+	if front_outdoors == back_outdoors:
+		Shapes.slab(self, pane, at, Color(0.7, 0.85, 1.0, 0.1)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
+	if _glass == null:
+		_glass = ShaderMaterial.new()
+		_glass.shader = WINDOW
+		_glass.set_shader_parameter("outside", 1.0 if front_outdoors else -1.0)
+	Shapes.slab(self, pane, at, _glass)
+	_light_from(at, pane.x * pane.y)
 
 
 ## The sky lights a room through its windows, so it gets darker further in. The sun itself comes on top of that.
@@ -101,6 +109,9 @@ func let_in(color: Color, strength: float) -> void:
 		beam.visible = strength > 0.01
 		beam.light_color = color
 		beam.light_energy = strength * sqrt(beam.get_meta("area"))
+	if _glass:
+		_glass.set_shader_parameter("sky", color)
+		_glass.set_shader_parameter("daylight", clampf(strength * 1.15, 0.0, 1.0))
 
 
 ## A light switch beside every way through, and sockets near the floor.

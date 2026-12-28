@@ -18,7 +18,8 @@ Open it from the DLDSPT V6 menu, or open this folder in Godot 4.5 or newer and p
 
 The panels set the time and speed, pick the weather (**Local weather** goes back to what Manchester
 would do), add people, pets and things, make something happen (a delivery, a burglar, smoke, a
-power cut, mess) and show each command Claude sends and what came back.
+power cut, mess) and show each command Claude sends and what came back. The trees go by the date:
+bare in winter, green from May, brown by November.
 
 **Window graphics** (Low or High) is mostly about your window. Low also takes camera pictures more cheaply: same size, rougher
 edges and shadows, and your view holds still for a moment.

@@ -34,6 +34,8 @@ python3 tools/woods_scans.py <scans> /tmp/scans
 python3 tools/woods.py /tmp/scans /tmp/woods
 godot --path . -s res://tools/build_woods.gd -- /tmp/scans /tmp/woods
 godot --path . -s res://tools/photograph_trees.gd -- /tmp/scans /tmp/woods
+python3 tools/garden.py /tmp/woods /tmp/garden
+godot --headless --path . -s res://tools/build_garden.gd -- /tmp/garden
 ```
 
-The last two need a window, because without one Godot forgets where all the plants stand. Use Godot 4.5 for everything that ends in `.gd`, or people with 4.5 can't open the result.
+The last two of those grow the trees around the house. The two before them need a window, because without one Godot forgets where all the plants stand. Use Godot 4.5 for everything that ends in `.gd`, or people with 4.5 can't open the result.

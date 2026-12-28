@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Where the house is, and what that means for its clock, sun and weather.
 ## Times are local, written as if local time were UTC, unless a function says otherwise.
@@ -8,6 +9,15 @@ const LONGITUDE := -2.24
 ## Usual highs and lows by month, in degrees Celsius.
 const HIGHS := [7, 8, 10, 13, 16, 19, 21, 20, 18, 14, 10, 8]
 const LOWS := [2, 2, 3, 5, 8, 11, 13, 13, 11, 8, 5, 3]
+## How many of the leaves are on the trees in the middle of each month, and how many of those are no longer green.
+const LEAVES := [0, 0, 0, 0.25, 0.9, 1, 1, 1, 1, 0.75, 0.15, 0]
+const TURNED := [1, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.6, 1, 1]
+
+
+## The time there right now.
+static func now() -> float:
+	var utc := Time.get_unix_time_from_system()
+	return utc + hours_from_utc(utc) * 3600.0
 
 
 ## UK time, with summer time from the last Sunday in March to the last in October, changing at 01:00 UTC.
@@ -66,6 +76,14 @@ static func _through_the_year(months: Array, local: float) -> float:
 	var place: float = date.month - 1 + (date.day - 15) / 30.0
 	var month := floori(place)
 	return lerpf(months[posmod(month, 12)], months[posmod(month + 1, 12)], place - month)
+
+
+static func leaves(local: float) -> float:
+	return _through_the_year(LEAVES, local)
+
+
+static func turned(local: float) -> float:
+	return _through_the_year(TURNED, local)
 
 
 ## Coolest around sunrise, warmest mid-afternoon, in clear weather.

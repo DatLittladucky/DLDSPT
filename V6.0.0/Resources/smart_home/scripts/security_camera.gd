@@ -285,7 +285,7 @@ func _aim_eye() -> void:
 ## Get ready for a picture.
 func _tune(night: bool, exposure: float) -> void:
 	_aim_eye()
-	_eye.set_cull_mask_value(20, night)  # Layers.SEE_INFRARED
+	_eye.cull_mask = _eye.cull_mask | Layers.SEE_INFRARED if night else _eye.cull_mask & ~Layers.SEE_INFRARED
 	_eye.environment = _night if night else null
 	var world := _eye.get_world_3d().environment
 	if not night and world and not is_equal_approx(exposure, world.tonemap_exposure):

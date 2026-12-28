@@ -71,7 +71,7 @@ class Tree:
                 axis = turned(any_across(ways[low]), ways[low], turn)
                 child = turned(ways[low], axis, np.radians(k["lean"][level] * d.uniform(0.75, 1.25) * (1 - 0.35 * part)))
                 long = length * k["share"][level] * d.uniform(0.7, 1.15) * (1 - 0.62 * (part - first) / (1 - first))
-                if long > 0.35:
+                if long > k.get("least", 0.35):
                     self.grow(level + 1, on, child, long, min(thick * d.uniform(0.5, 0.72), long * 0.045 + 0.004))
         if level >= deepest - 1:
             # Twigs, all along the last branches.

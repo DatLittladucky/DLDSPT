@@ -96,6 +96,11 @@ func test_only_night_vision_sees_things_the_way_infrared_does() -> void:
 		camera._tune(night, 1.0)
 		equal(camera._eye.cull_mask & Layers.SEE_INFRARED != 0, night, "infrared, at night %s" % night)
 	check(home.get_node("Spectator").eye.cull_mask & Layers.SEE_INFRARED == 0, "your own eyes don't")
+	var any := Camera3D.new()
+	check(any.cull_mask & Layers.SEE_INFRARED == 0, "nor does any other camera, like the one in the editor")
+	any.free()
+	var code: String = load("res://shaders/infrared.gdshaderinc").code
+	check("SEES_INFRARED = %du;" % Layers.SEE_INFRARED in code, "the shaders look for another layer")
 
 
 func test_how_bright_your_window_is_does_not_change_the_pictures() -> void:

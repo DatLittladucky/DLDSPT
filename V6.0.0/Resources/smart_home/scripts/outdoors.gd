@@ -6,6 +6,7 @@ const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const Manchester := preload("res://scripts/manchester.gd")
 const Falling := preload("res://scripts/falling.gd")
+const Trees := preload("res://scripts/trees.gd")
 const GROUND := preload("res://shaders/ground.gdshader")
 const GRASS := preload("res://shaders/grass.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
@@ -50,8 +51,7 @@ var _until_repaint := 0.0
 
 
 func _ready() -> void:
-	var utc := Time.get_unix_time_from_system()
-	now = utc + Manchester.hours_from_utc(utc) * 3600.0
+	now = Manchester.now()
 	_build_ground()
 	_build_sky()
 	add_child(_falling)
@@ -147,7 +147,7 @@ func _build_ground() -> void:
 	grass.material_override.shader = GRASS
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grass)
-	_tree_line()
+	tree_line(now)
 
 
 static var _tufts: MultiMesh
@@ -200,7 +200,7 @@ func _blades(dice: RandomNumberGenerator) -> ArrayMesh:
 	var heights := PackedVector2Array()
 	for i in 9:
 		var root := Vector3(dice.randf_range(-0.09, 0.09), 0, dice.randf_range(-0.09, 0.09))
-		var across := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * 0.011  # St. Augustine grass is broad
+		var across := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * 0.011
 		var tip := root + Vector3(dice.randf_range(-0.045, 0.045), dice.randf_range(0.05, 0.085), dice.randf_range(-0.045, 0.045))
 		points.append_array([root - across, root + across, tip])
 		normals.append_array([Vector3.UP, Vector3.UP, Vector3.UP])
@@ -216,18 +216,24 @@ func _blades(dice: RandomNumberGenerator) -> ArrayMesh:
 
 
 ## Trees all around, so far off that they are one uneven edge between the land and the sky.
-func _tree_line() -> void:
-	if _horizon:
-		Shapes.add(self, _horizon, Vector3.ZERO, Shapes.leaf_look()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		return
+func tree_line(today: float) -> void:
+	var around := Node3D.new()
+	around.name = "TreeLine"
+	add_child(around)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11
+	if Manchester.leaves(today) < 0.3:
+		Trees.ring(around, Vector3(4, GROUND_LEVEL, 6), 76.0, 112.0, 230, dice)
+		return
+	if _horizon:
+		Shapes.add(around, _horizon, Vector3.ZERO, Shapes.leaf_look()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
 	var clumps := []
 	for i in 150:
 		var turn := TAU * i / 150.0
 		var tall := dice.randf_range(4.0, 7.5) + 3.0 * sin(turn * 3.0 + 1.0)
 		clumps.append([Vector3(cos(turn), 0, sin(turn)) * dice.randf_range(82, 104) + Vector3(4, tall * 0.45, 6), Vector3(4.6, tall * 0.55, 4.6), 16])
-	var line := Shapes.leaves(self, clumps, Color("39482f"), 7.0, dice)
+	var line := Shapes.leaves(around, clumps, Color("39482f").lerp(Color("6b4d28"), Manchester.turned(today)), 7.0, dice)
 	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_horizon = line.mesh
 
@@ -257,7 +263,6 @@ func _build_sky() -> void:
 	add_child(holder)
 
 
-## Four emitters around the house, so nothing falls through the roof.
 # ---------- passing time ----------
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
@@ -291,7 +296,7 @@ func _repaint() -> void:
 	var toward := sun()
 	var height := toward.y
 	var day := daylight()
-	var golden := smoothstep(0.0, 0.12, day) * (1.0 - smoothstep(0.1, 0.45, height)) * (1.0 - _grey)
+	var golden := smoothstep(0.0, 0.12, day) * (1.0 - smoothstep(0.04, 0.27, height)) * (1.0 - _grey)
 	if height > -0.06:
 		_sun.look_at_from_position(Vector3(toward.x, maxf(height, 0.04), toward.z) * 50.0, Vector3.ZERO)
 		_sun.light_color = Color("fff4e3").lerp(Color("ff9d52"), golden)

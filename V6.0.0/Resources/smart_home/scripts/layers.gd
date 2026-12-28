@@ -14,4 +14,5 @@ const SEE_HOUSE := 1
 const SEE_CEILINGS := 2
 const SEE_YOUR_BODY := 4
 const SEE_SMOKE := 8
-const SEE_INFRARED := 1 << 19
+## Not one of the 20 that Godot has names for, because every camera has all of those switched on to begin with.
+const SEE_INFRARED := 1 << 20

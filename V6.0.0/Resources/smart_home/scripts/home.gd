@@ -11,6 +11,7 @@ const Shapes := preload("res://scripts/shapes.gd")
 const People := preload("res://scripts/people.gd")
 const Outdoors := preload("res://scripts/outdoors.gd")
 const Yard := preload("res://scripts/yard.gd")
+const Trees := preload("res://scripts/trees.gd")
 const Device := preload("res://scripts/device.gd")
 const Dirt := preload("res://scripts/dirt.gd")
 const Living := preload("res://scripts/living.gd")
@@ -86,6 +87,7 @@ func _exit_tree() -> void:
 	People.forget()
 	Outdoors.forget()
 	Yard.forget_plants()
+	Trees.forget()
 
 
 func _notification(what: int) -> void:

@@ -1021,6 +1021,54 @@ script = ExtResource("yard")
 kind = "neighbour"
 color = Color(0.4902, 0.2902, 0.2353, 1)
 
+[node name="Row1" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -24, 0, -64.5)
+script = ExtResource("yard")
+kind = "row"
+wide = 62.0
+
+[node name="Row2" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -24.2, 0, 77)
+script = ExtResource("yard")
+kind = "row"
+wide = 62.0
+
+[node name="Row3" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4.8, 0, -59)
+script = ExtResource("yard")
+kind = "row"
+wide = 76.0
+
+[node name="Row4" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4.6, 0, 72)
+script = ExtResource("yard")
+kind = "row"
+wide = 76.0
+
+[node name="Row5" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -47, 0, 5)
+script = ExtResource("yard")
+kind = "row"
+wide = 200.0
+
+[node name="Row6" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 34.5, 0, -51)
+script = ExtResource("yard")
+kind = "row"
+wide = 74.0
+
+[node name="Row7" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 34, 0, 66)
+script = ExtResource("yard")
+kind = "row"
+wide = 76.0
+
+[node name="Row8" type="StaticBody3D" parent="Yard"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 60, 0, 5)
+script = ExtResource("yard")
+kind = "row"
+wide = 200.0
+
 [node name="Grove" type="StaticBody3D" parent="Yard"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 script = ExtResource("yard")

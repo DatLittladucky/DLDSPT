@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## The woods in assets/woods: the land, the creek, everything that grows there and what people have put up.
 ## tools/ makes them; assets/CREDITS.md says out of what.
@@ -164,23 +165,31 @@ func _paint(all: Node3D) -> void:
 	var meshes := {}
 	for thing in all.get_children():
 		meshes[thing.mesh if thing is MeshInstance3D else thing.multimesh.mesh] = true
-	if _looks.is_empty():
-		var needs := FLOOR.duplicate()
+	if not _looks.has("ground"):
+		var needs := FLOOR + ["far"] + LEAVES.keys()
 		for called: String in SOLIDS:
-			needs.append(SOLIDS[called].get("picture", called))
-			if SOLIDS[called].has("bumps"):
-				needs.append(called + "_bumps")
-		_unpack(needs + LEAVES.keys() + ["far"])
-		_looks.ground = _look(GROUND, {})
+			needs.append_array(_pictures_for(called))
+		_unpack(needs)
 		var cover: Image = all.get_meta("cover").duplicate()
 		cover.generate_mipmaps()
-		_looks.ground.set_shader_parameter("cover", ImageTexture.create_from_image(cover))
-		_looks.ground.set_shader_parameter("reach", all.get_meta("reach"))
+		_looks.ground = _look(GROUND, {"cover": ImageTexture.create_from_image(cover), "reach": all.get_meta("reach")})
 		for picture: String in FLOOR:
 			_looks.ground.set_shader_parameter(picture, _pictures[picture])
 		_looks.water = _look(WATER, {"ripples": _pictures.mould_bumps})
-		_looks.far = _look(FAR, {"picture": _pictures.far, "size": _pictures.far.get_size()})
-		for called: String in SOLIDS:
+	for mesh: ArrayMesh in meshes:
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i, look(mesh.surface_get_name(i)))
+
+
+## What a surface with this name looks like.
+static func look(called: String) -> ShaderMaterial:
+	if not _looks.has(called):
+		_unpack(_pictures_for(called))
+		if called == "far":
+			_looks.far = _look(FAR, {"picture": _pictures.far, "size": _pictures.far.get_size()})
+		elif LEAVES.has(called):
+			_looks[called] = _look(LEAFY, {"picture": _pictures[called]}.merged(LEAVES[called]))
+		else:
 			var settings: Dictionary = SOLIDS[called].duplicate()
 			settings.picture = _pictures[settings.get("picture", called)]
 			if settings.has("bumps"):
@@ -188,11 +197,12 @@ func _paint(all: Node3D) -> void:
 			else:
 				settings.bumpy = 0.0
 			_looks[called] = _look(SOLID, settings)
-		for called: String in LEAVES:
-			_looks[called] = _look(LEAFY, {"picture": _pictures[called]}.merged(LEAVES[called]))
-	for mesh: ArrayMesh in meshes:
-		for i in mesh.get_surface_count():
-			mesh.surface_set_material(i, _looks[mesh.surface_get_name(i)])
+	return _looks[called]
+
+
+static func _pictures_for(called: String) -> Array:
+	var settings: Dictionary = SOLIDS.get(called, {})
+	return [settings.get("picture", called)] + ([called + "_bumps"] if settings.has("bumps") else [])
 
 
 static func _look(shader: Shader, settings: Dictionary) -> ShaderMaterial:

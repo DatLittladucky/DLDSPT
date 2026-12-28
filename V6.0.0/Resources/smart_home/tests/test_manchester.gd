@@ -37,6 +37,16 @@ func test_sun_goes_by_the_south() -> void:
 	check(home.outdoors.sun().x < -0.5, "in the west in the afternoon: %s" % home.outdoors.sun())
 
 
+func test_light_is_golden_around_sunset_and_not_at_noon() -> void:
+	home.outdoors.set_weather("clear")
+	home.outdoors.set("_grey", 0.0)
+	for moment: Array in [["2026-12-28T12:10:00", 0.72, 1.0], ["2026-12-28T15:35:00", 0.0, 0.5], ["2026-06-21T13:00:00", 0.85, 1.0], ["2026-06-21T21:15:00", 0.0, 0.5]]:
+		home.outdoors.now = _at(moment[0])
+		home.outdoors.call("_repaint")
+		var light: Color = home.outdoors.get("_sun").light_color
+		check(light.b / light.r >= moment[1] and light.b / light.r <= moment[2], "sunlight at %s is %s" % [moment[0], light])
+
+
 func test_summers_are_mild_and_winters_cold() -> void:
 	home.outdoors.set_weather("clear")
 	var sum := {"2026-07": 0.0, "2026-01": 0.0}
@@ -46,6 +56,14 @@ func test_summers_are_mild_and_winters_cold() -> void:
 			sum[month] += home.outdoors.temperature() / 28.0
 	check(absf(sum["2026-07"] - 21.0) < 1.5, "July afternoons are %.1f degrees" % sum["2026-07"])
 	check(absf(sum["2026-01"] - 7.0) < 1.5, "January afternoons are %.1f degrees" % sum["2026-01"])
+
+
+func test_trees_know_what_month_it_is() -> void:
+	for day: Array in [["2026-12-28", 0.0, 0.0], ["2027-02-15", 0.0, 0.0], ["2026-04-01", 0.0, 0.4], ["2026-05-25", 0.8, 1.0], ["2026-07-15", 1.0, 1.0], ["2026-10-20", 0.3, 0.9], ["2026-12-01", 0.0, 0.1]]:
+		var leaves: float = Manchester.leaves(_at(day[0] + "T12:00:00"))
+		check(leaves >= day[1] and leaves <= day[2], "%.0f %% of the leaves on %s" % [leaves * 100, day[0]])
+	equal(Manchester.turned(_at("2026-07-15T12:00:00")), 0.0, "how much has turned by July")
+	check(Manchester.turned(_at("2026-10-30T12:00:00")) > 0.6, "green trees at the end of October")
 
 
 func test_weather_is_what_you_would_expect() -> void:

@@ -2,9 +2,16 @@
 extends "res://scripts/furniture.gd"
 ## Whatever stands outside. It works the same as furniture, but some of it lights up in the evening.
 
+const Trees := preload("res://scripts/trees.gd")
+const Manchester := preload("res://scripts/manchester.gd")
+
 const LEAVES := Color("4d6431")
+const GOLD := Color("8e6129")
 const WARM := Color("ffcf8f")
 const CONCRETE := Color("a19b90")
+
+## What day it is. The trees go by it.
+var today := Manchester.now()
 
 var _lamp: Light3D
 var _glow: StandardMaterial3D
@@ -58,39 +65,29 @@ func _leaves(clumps: Array, tint: Color, card: float, variant: Variant) -> void:
 		_grown[known] = Shapes.leaves(self, clumps, tint, card, _dice).mesh
 
 
-## A limb from one place to another, getting thinner on the way.
-func _limb(from: Vector3, to: Vector3, thick: float, thin: float, bend := Vector3.ZERO) -> void:
-	var rings := []
-	for i in 5:
-		var far := i / 4.0
-		var at := from.lerp(to, far) + bend * sin(far * PI)
-		var wide := lerpf(thick, thin, far)
-		rings.append([at.y, wide, wide, at.x, at.z])
-	Shapes.loft(self, rings, Vector3.ZERO, Shapes.finish(Color("5b4c3d"), Shapes.BARK), 9, 2)
+## Its wood, and whatever leaves the month has left on it.
+func _tree(called: String, green: Color, gold: Color, card: float, cards: int) -> void:
+	var variant := absi(hash(String(name))) % Trees.COUNT
+	_dice.seed = variant * 77 + 5
+	_in_leaf(Trees.plant(self, called, variant), green, gold, card, cards, variant)
+
+
+func _in_leaf(crown: Array, green: Color, gold: Color, card: float, cards: int, variant: int) -> void:
+	var left := Manchester.leaves(today)
+	if left > 0.04:
+		_leaves(crown.map(func(clump: Array) -> Array: return clump + [int(cards * left)]), _main(green).lerp(gold, Manchester.turned(today)), card, variant)
 
 
 ## An oak: short and broad.
 func _build_oak() -> void:
 	size = Vector3(0.6, 3.0, 0.6)
-	var variant := absi(hash(String(name))) % 3
-	_dice.seed = variant * 77 + 5
-	_leaves(_grow(Vector3.ZERO, 5.2, 2.4, 80, 0.75), _main(LEAVES), 0.45, variant)
+	_tree("oak", LEAVES, GOLD, 0.42, 52)
 
 
 ## A silver birch: thin, pale and a bit see-through.
 func _build_birch() -> void:
 	size = Vector3(0.4, 3.0, 0.4)
-	var tall := _dice.randf_range(4.2, 5.8)
-	var bark := Shapes.finish(Color("c9c6bb"), Shapes.BARK)
-	Shapes.loft(self, [[-0.1, 0.13, 0.13], [tall * 0.5, 0.08, 0.08, 0.06, 0.0], [tall, 0.02, 0.02, 0.02, 0.05]], Vector3.ZERO, bark, 9, 3)
-	var clumps := []
-	for i in 9:
-		var y := tall * (0.45 + i * 0.065)
-		var turn := i * 2.4
-		var at := Vector3(cos(turn) * 0.55, y, sin(turn) * 0.55) * Vector3(1.0 - i * 0.07, 1.0, 1.0 - i * 0.07)
-		_limb(Vector3(0.04, y - 0.35, 0), at, 0.035, 0.01)
-		clumps.append([at, Vector3(0.55, 0.4, 0.55), 55])
-	_leaves(clumps, _main(Color("5b6b34")), 0.2, String(name))
+	_tree("birch", Color("5b6b34"), Color("a98a2f"), 0.22, 40)
 
 
 ## A bush that has been left to it.
@@ -103,32 +100,13 @@ func _build_bush() -> void:
 ## The neighbours' trees, which are only seen from far away.
 func _build_grove() -> void:
 	in_the_way = false
-	var clumps := []
+	var places := []
 	for at: Vector2 in [Vector2(-17.6, -1.2), Vector2(-17.8, 14.0), Vector2(-31, -2), Vector2(-33, 13), Vector2(-32, 28), Vector2(-17.6, 29), Vector2(-6.2, 21.5), Vector2(13, 24), Vector2(23.5, 19),
 			Vector2(24.5, 9), Vector2(24, -3), Vector2(14, -9), Vector2(-4.5, -8), Vector2(-17.8, -17), Vector2(26, 27), Vector2(-6.4, 33), Vector2(-34, -15)]:
-		clumps.append_array(_grow(Vector3(at.x, 0, at.y), _dice.randf_range(5.0, 7.0), _dice.randf_range(2.4, 3.2), 30, 0.75))
-	_leaves(clumps, _main(LEAVES), 0.75, 0)
-
-
-## The wood of a tree. Returns where its leaves go.
-func _grow(foot: Vector3, tall: float, spread: float, cards: int, low := 1.0) -> Array:
-	var fork := tall * _dice.randf_range(0.26, 0.34) * low
-	var lean := Vector3(_dice.randf_range(-0.15, 0.15), 0, _dice.randf_range(-0.15, 0.15))
-	var trunk := Shapes.loft(self, [[-0.1, 0.3, 0.3], [0.08, 0.23, 0.22], [0.35, 0.165, 0.16], [fork * 0.6, 0.14, 0.14, lean.x * 0.5, lean.z * 0.5], [fork, 0.125, 0.125, lean.x, lean.z],
-		[lerpf(fork, tall, 0.35), 0.075, 0.075, lean.x * 1.6 + 0.06, lean.z * 1.5], [lerpf(fork, tall, 0.72), 0.025, 0.025, lean.x * 1.3, lean.z * 1.2]], Vector3.ZERO,
-		Shapes.finish(Color("5b4c3d"), Shapes.BARK), 12, 3)
-	trunk.position = foot
-	var top := foot + lean + Vector3(0, fork, 0)
-	var clumps := [[top + Vector3(0, (tall - fork) * 0.72, 0), Vector3(0.62, 0.5, 0.62) * spread, int(cards * 1.3)]]
-	var limbs := 7
-	for i in limbs:
-		var turn := TAU * i / limbs + _dice.randf_range(-0.35, 0.35)
-		var up := _dice.randf_range(0.18, 0.62)
-		var out := Vector3(cos(turn), 0, sin(turn)) * spread * _dice.randf_range(0.5, 0.85) * (1.1 - up * 0.5)
-		var end := top + out + Vector3(0, (tall - fork) * up, 0)
-		_limb(top + Vector3(0, up * 0.9 - 0.3, 0), end, 0.07, 0.018, out * 0.12)
-		clumps.append([end, Vector3(0.42, 0.33, 0.42) * spread * _dice.randf_range(0.8, 1.2), cards])
-	return clumps
+		var turned := Basis(Vector3.UP, _dice.randf() * TAU).scaled(Vector3.ONE * _dice.randf_range(0.95, 1.35))
+		places.append(["birch", 1] if _dice.randf() < 0.25 else ["oak", _dice.randi() % 2])
+		places[-1].append(Transform3D(turned, Vector3(at.x, 0, at.y)))
+	_in_leaf(Trees.plant_many(self, places), LEAVES, GOLD, 0.75, 20, 0)
 
 
 ## A row of shrubs, `wide` metres of it. Somebody trims them, but not very often.
@@ -405,6 +383,35 @@ func _build_neighbour() -> void:
 			_plank(0.08, 1.2, 1.15, side * 5.5, 1.6, at, white)
 			_plank(0.1, 1.05, 1.0, side * 5.5, 1.6, at, _glaze(Color("2b343b")))
 			_plank(0.11, 0.05, 1.0, side * 5.5, 1.6, at, white)
+
+
+## The rest of the estate: `wide` metres of semis that are only seen over fences and between other houses, so only the
+## side towards +Z has windows. The ones further off have two floors.
+func _build_row() -> void:
+	in_the_way = false
+	size = Vector3(wide, 7.0, 8.0)
+	var floors := 2 if absf(position.x - 7.0) > 45.0 else 1
+	var lit := _glowing(Color("ffd79a"))
+	var count := roundi(wide / 15.0)
+	for i in count:
+		var before := get_child_count()
+		var walls := Shapes.finish(Color("8a4a38").lerp(Color("a5694f"), _dice.randf()).darkened(_dice.randf_range(0.0, 0.25)), Shapes.BRICK)
+		var tall := 2.9 + 2.4 * (floors - 1)
+		_plank(11, tall, 7, 0, tall / 2, 0, walls)
+		_roof(11.9, 2.2, 7.9, 0, tall, 0, [Color("43444a"), Color("55534f"), Color("5e3d34"), Color("3a3c44")][_dice.randi() % 4], walls)
+		for stack: float in [-5.0, 0.0, 5.0]:
+			_plank(0.55, 1.6, 0.8, stack, tall + 2.0, 0.0, walls)
+		for up in floors:
+			for x: float in [-4.1, -1.6, 1.6, 4.1]:
+				_plank(1.45, 1.25, 0.08, x, 1.55 + up * 2.5, 3.52, WHITE.darkened(0.1))
+				var pane := _plank(1.25, 1.05, 0.1, x, 1.55 + up * 2.5, 3.53, _glaze(Color("2b343b")))
+				if _dice.randf() < 0.16:
+					_lit.append(pane)
+		var place := Transform3D(Basis(Vector3.UP, _dice.randf_range(-0.03, 0.03)), Vector3((i + 0.5) * wide / count - wide / 2, 0, _dice.randf_range(-1.2, 1.2)))
+		for part: Node3D in get_children().slice(before):
+			part.transform = place * part.transform
+	if not _lit.is_empty():
+		Shapes.join(self, _lit, lit)
 
 
 ## Returns the pane.
