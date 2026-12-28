@@ -20,7 +20,8 @@ The panels set the time and speed, pick the weather (**Local weather** goes back
 would do), add people, pets and things, make something happen (a delivery, a burglar, smoke, a
 power cut, mess) and show each command Claude sends and what came back.
 
-**Window graphics** (Low or High) changes only your window; camera pictures are always full quality.
+**Window graphics** (Low or High) is mostly about your window. Low also takes camera pictures more cheaply: same size, rougher
+edges and shadows, and your view holds still for a moment.
 Low is picked for you when there is no graphics driver at all. If yours is choppy, click it.
 
 ## How it works

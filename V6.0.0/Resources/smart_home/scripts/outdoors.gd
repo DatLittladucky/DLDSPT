@@ -363,5 +363,5 @@ func set_window_shadows(on: bool) -> void:
 	_sun.shadow_enabled = on
 
 
-func for_picture(taking: bool) -> void:
+func for_picture(taking: bool, _only := "") -> void:
 	_sun.shadow_enabled = taking or _window_shadows

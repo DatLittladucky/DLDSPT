@@ -24,6 +24,9 @@ const DARKEST_EXPOSURE := 0.1
 ## Moments before the picture, in seconds, that a moving body still leaves on it.
 const SHUTTER := [0.045, 0.022, 0.0]
 
+var cheap := false
+var shadow_size := 4096
+
 @export var id := ""
 ## Degrees to the right of straight ahead.
 @export_range(-170, 170) var pan := 0.0
@@ -75,6 +78,7 @@ func _build_eye() -> void:
 	_screen = SubViewport.new()
 	_screen.size = PICTURE
 	_screen.msaa_3d = Viewport.MSAA_4X
+	add_to_group("cheapable")
 	_screen.positional_shadow_atlas_size = 0
 	_screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_screen)
@@ -114,6 +118,13 @@ func _build_eye() -> void:
 	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_caption.add_theme_constant_override("outline_size", 5)
 	paper.add_child(_caption)
+
+
+## For slow computers: the same size of picture, with rougher edges and shadows.
+func set_cheap(on: bool) -> void:
+	cheap = on
+	shadow_size = 1024 if on else 4096
+	_screen.msaa_3d = Viewport.MSAA_2X if on else Viewport.MSAA_4X
 
 
 func status() -> Dictionary:
@@ -264,15 +275,21 @@ func _expose(night: bool, exposure: float) -> Image:
 	_filter.material.set_shader_parameter("cast", Vector3(tint.r, tint.g, tint.b))
 	_caption.text = "%s   %s%s" % [id.to_upper().replace("_", " "), clock.call(), "   IR" if night else ""]
 	# Sharp shadow maps are big, so each camera only holds them while it needs them.
-	_screen.positional_shadow_atlas_size = 4096
-	get_tree().call_group("sunlit", "for_picture", true)
+	_screen.positional_shadow_atlas_size = shadow_size
+	get_tree().call_group("sunlit", "for_picture", true, room if cheap else "")
+	# Redrawing your window in the same frame doubles the work, so on a slow computer it holds still for it.
+	var window := get_tree().root.get_viewport_rid()
+	if cheap:
+		RenderingServer.viewport_set_update_mode(window, RenderingServer.VIEWPORT_UPDATE_DISABLED)
 	_screen.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if DisplayServer.window_can_draw():
 		await RenderingServer.frame_post_draw
 	else:
 		RenderingServer.force_draw(false)  # minimised: nothing gets drawn unless we insist
 	_screen.positional_shadow_atlas_size = 0
-	get_tree().call_group("sunlit", "for_picture", false)
+	get_tree().call_group("sunlit", "for_picture", false, "")
+	if cheap:
+		RenderingServer.viewport_set_update_mode(window, RenderingServer.VIEWPORT_UPDATE_WHEN_VISIBLE)
 	return _screen.get_texture().get_image()
 
 

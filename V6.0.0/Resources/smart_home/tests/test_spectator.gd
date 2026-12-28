@@ -338,3 +338,27 @@ func test_low_graphics_turns_lamp_shadows_off_without_breaking_the_lamps() -> vo
 	get_tree().call_group("sunlit", "for_picture", false)
 	spectator.set_quality("high", false)
 	check(bulbs.any(func(b: Light3D) -> bool: return b.shadow_enabled), "lamp shadows back")
+
+
+func test_low_graphics_takes_camera_pictures_more_cheaply() -> void:
+	var camera: Node = home.camera("porch")
+	var screen: SubViewport = camera.get("_screen")
+	spectator.set_quality("low", false)
+	equal(screen.msaa_3d, Viewport.MSAA_2X, "camera smoothing")
+	equal(camera.get("shadow_size"), 1024, "camera shadows")
+	equal(screen.size, Vector2i(640, 360), "the picture is as big as ever")
+	spectator.set_quality("high", false)
+	equal(screen.msaa_3d, Viewport.MSAA_4X, "smoothing back")
+	equal(camera.get("shadow_size"), 4096, "shadows back")
+
+
+func test_low_graphics_only_shadows_the_lamps_in_the_room_being_photographed() -> void:
+	spectator.set_quality("low", false)
+	get_tree().call_group("sunlit", "for_picture", true, "kitchen")
+	var shadowed := {}
+	for lamp: Node in get_tree().get_nodes_in_group("sunlit"):
+		if "room" in lamp and lamp.get("_bulb").shadow_enabled:
+			shadowed[lamp.room] = true
+	equal(shadowed.keys(), ["kitchen"], "rooms with lamp shadows")
+	get_tree().call_group("sunlit", "for_picture", false, "")
+	spectator.set_quality("high", false)

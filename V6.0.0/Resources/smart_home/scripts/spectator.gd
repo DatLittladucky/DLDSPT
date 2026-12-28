@@ -53,6 +53,7 @@ func set_quality(name: String, keep := true) -> void:
 	Engine.max_fps = 30 if low else 0
 	# Never size the shadow atlas to 0: lamps that still cast shadows then paint everything flat grey.
 	get_tree().call_group("sunlit", "set_window_shadows", not low)
+	get_tree().call_group("cheapable", "set_cheap", low)
 	if keep:
 		var file := ConfigFile.new()
 		file.set_value("window", "quality", name)
