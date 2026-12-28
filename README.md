@@ -13,6 +13,7 @@ It lets you run and manage Python scripts, DuckyLang scripts, Webpage mods, and 
 - 🔄 **Reloading** – Restart the tool directly from the menu  
 - 🛡️ **Security Layer** – Optional safety wrapper to ask permission before file or system access  
 - ⚡ **Modular Design** – Drop your mods in the `Mods` folder and they show up automatically  
+- 🏠 **Smart Home** – A simulated 3D smart home Claude can see and run with `/cns` ([setup](central-nervous-system/README.md))  
 
 ---
 
