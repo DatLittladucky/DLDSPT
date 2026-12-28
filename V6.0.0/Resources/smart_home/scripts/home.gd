@@ -13,6 +13,8 @@ const Living := preload("res://scripts/living.gd")
 const Loose := preload("res://scripts/loose.gd")
 ## Low, as if a cheap chip had to squeeze it through a weak signal.
 const JPEG_QUALITY := 0.35
+## A camera has no more bandwidth for a picture with movement in it, so it gets blockier.
+const MOVING_JPEG_QUALITY := 0.18
 const PATIENCE := 50.0
 const SAVE_EVERY := 5.0
 
@@ -130,6 +132,10 @@ func light(room: String, id: String) -> Node:
 
 func door(id: String) -> Node:
 	return _find(doors(), "id", id)
+
+
+func picture_quality(moving: bool) -> float:
+	return MOVING_JPEG_QUALITY if moving else JPEG_QUALITY
 
 
 func camera(id: String) -> Node:
@@ -510,7 +516,7 @@ func _camera_snapshot(args: Dictionary) -> Dictionary:
 	info.night_vision = "on" if shot.night_vision else "off"
 	info.time = time_text()
 	var answer := _done(info)
-	answer.jpeg = shot.image.save_jpg_to_buffer(JPEG_QUALITY)
+	answer.jpeg = shot.image.save_jpg_to_buffer(picture_quality(shot.moving))
 	answer.picture = Image.new()  # exactly what Claude gets to see, squeezed and all
 	answer.picture.load_jpg_from_buffer(answer.jpeg)
 	return answer

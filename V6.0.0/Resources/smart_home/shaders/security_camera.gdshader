@@ -5,8 +5,9 @@ shader_type canvas_item;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform bool infrared = false;
 uniform float noise_seed = 0.0;
+uniform vec3 cast = vec3(1.0);
 
-const float BULGE = 0.42;
+const float BULGE = 0.55;
 const float FRINGE = 0.004;
 
 float grain(vec2 cell) {
@@ -47,5 +48,5 @@ void fragment() {
 		c += speckle * mix(0.05, 0.2, dark) + grain3(floor(FRAGCOORD.xy / 6.0)) * mix(0.015, 0.06, dark);
 		c *= mix(1.0, 0.68, edge);
 	}
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(infrared ? c : c * cast, 1.0);
 }

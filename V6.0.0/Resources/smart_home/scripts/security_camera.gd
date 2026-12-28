@@ -21,6 +21,8 @@ const TOO_DARK := 0.14
 const GLARE := 0.04
 const WHITE := 216
 const DARKEST_EXPOSURE := 0.1
+## Moments before the picture, in seconds, that a moving body still leaves on it.
+const SHUTTER := [0.1, 0.05, 0.0]
 
 @export var id := ""
 ## Degrees to the right of straight ahead.
@@ -43,6 +45,8 @@ var _night: Environment
 var _filter: ColorRect
 var _caption: Label
 var _busy := false
+var _exposure := 1.0
+var _seed := 0.0
 
 
 func _ready() -> void:
@@ -157,7 +161,51 @@ func _point() -> void:
 	_head.rotation_degrees.x = _aim.y
 
 
-## Take a picture. Returns {image, night_vision}, or {error}. `mode` overrides the night vision setting.
+## Who is walking about where this camera can see them.
+func movers() -> Array:
+	_aim_eye()
+	var space := _eye.get_world_3d().direct_space_state
+	return get_tree().get_nodes_in_group("living").filter(func(being: Node3D) -> bool:
+		var middle := being.global_position + Vector3.UP * (0.9 if being.is_person() else 0.25)
+		if being._body.walking <= 0.05 or not _eye.is_position_in_frustum(middle):
+			return false
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(_eye.global_position, middle, Layers.STRUCTURE | Layers.DOORS)).is_empty())
+
+
+## The tint of a cheap sensor's white balance: every camera is off in its own way, and it wanders.
+func cast(seconds: float) -> Color:
+	var own := hash(id)
+	var warm := (own % 97 / 96.0 - 0.5) * 0.08 + 0.025 * sin(seconds / (700.0 + own % 300) + own % 7) + 0.008 * sin(seconds / 190.0 + own % 5)
+	return Color(1.0 + warm, 1.0 + 0.012 * sin(seconds / 500.0 + own % 11), 1.0 - warm)
+
+
+func blend(images: Array[Image]) -> Image:
+	var all := images.map(func(i: Image) -> PackedByteArray: return i.get_data())
+	var mixed: PackedByteArray = all[0].duplicate()
+	for at in mixed.size():
+		var sum := 0
+		for data: PackedByteArray in all:
+			sum += data[at]
+		mixed[at] = sum / all.size()
+	return Image.create_from_data(images[0].get_width(), images[0].get_height(), false, images[0].get_format(), mixed)
+
+
+## Expose as long as the shutter is open, with whoever moves a little further back each time.
+func _smear(night: bool, moving: Array) -> Image:
+	var images: Array[Image] = []
+	var exposure := _exposure
+	for back: float in SHUTTER:
+		for being: Node3D in moving:
+			if is_instance_valid(being):
+				being._body.position.z = being._body.walking * back
+		images.append(await _expose(night, exposure))
+	for being: Node3D in moving:
+		if is_instance_valid(being):
+			being._body.position.z = 0.0
+	return blend(images)
+
+
+## Take a picture. Returns {image, night_vision, moving}, or {error}. `mode` overrides the night vision setting.
 func snapshot(mode: String) -> Dictionary:
 	while _busy:
 		await get_tree().process_frame
@@ -166,6 +214,7 @@ func snapshot(mode: String) -> Dictionary:
 	_busy = true
 	_recording.albedo_color = Color.RED
 	_recording.emission = Color.RED
+	_seed = randf() * 100.0
 	var night := mode == "on"
 	var image: Image = await _expose(night, 1.0)
 	if mode == "auto" and _mean_light(image) < TOO_DARK:
@@ -173,10 +222,13 @@ func snapshot(mode: String) -> Dictionary:
 		image = await _expose(night, 1.0)
 	if not night and _highlights(image) > WHITE:
 		image = await _close_shutter(image)
+	var moving := movers()
+	if moving:
+		image = await _smear(night, moving)
 	_recording.albedo_color = Color("2f6fff")
 	_recording.emission = Color("2f6fff")
 	_busy = false
-	return {"image": image, "night_vision": night}
+	return {"image": image, "night_vision": night, "moving": not moving.is_empty()}
 
 
 ## Let in less light until the bright spots are no longer plain white. Steps alone would make the picture jump
@@ -195,14 +247,21 @@ func _close_shutter(image: Image) -> Image:
 	return await _expose(false, remap(WHITE, highlights, before.x, exposure, before.y))
 
 
-func _expose(night: bool, exposure: float) -> Image:
+func _aim_eye() -> void:
 	_eye.global_transform = _head.global_transform.translated_local(Vector3(0, 0, -0.12))
 	_eye.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(WIDE_ANGLE) / 2.0) / _aim.z))
+
+
+func _expose(night: bool, exposure: float) -> Image:
+	_aim_eye()
+	_exposure = exposure
 	_eye.attributes.exposure_multiplier = exposure
 	_eye.environment = _night if night else null
 	_night.sky.sky_material.set_shader_parameter("toward_camera", _eye.global_basis.z + Vector3(0, 0.35, 0))
 	_filter.material.set_shader_parameter("infrared", night)
-	_filter.material.set_shader_parameter("noise_seed", randf() * 100.0)
+	_filter.material.set_shader_parameter("noise_seed", _seed)
+	var tint := cast(Time.get_ticks_msec() / 1000.0)
+	_filter.material.set_shader_parameter("cast", Vector3(tint.r, tint.g, tint.b))
 	_caption.text = "%s   %s%s" % [id.to_upper().replace("_", " "), clock.call(), "   IR" if night else ""]
 	# Sharp shadow maps are big, so each camera only holds them while it needs them.
 	_screen.positional_shadow_atlas_size = 4096
