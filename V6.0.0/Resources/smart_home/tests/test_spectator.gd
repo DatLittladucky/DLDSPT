@@ -268,7 +268,7 @@ func test_everything_that_can_happen_has_a_button() -> void:
 		_push(title)
 	await seconds(1)
 	check(not home.mains, "the power cut should have started")
-	equal(home.living().size(), 2, "a courier and a burglar")
+	equal(home.living().size(), 3, "a courier, a burglar, and the courier before the parcel thief")
 
 
 func test_commands_and_results_are_listed() -> void:
