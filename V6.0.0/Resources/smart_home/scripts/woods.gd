@@ -23,6 +23,10 @@ const FLOOR := ["litter", "litter_bumps", "mould", "mould_bumps", "mud", "mud_bu
 const DECK := 4.6
 const ON_DECK := 1.5
 
+## Trunks as thick as this aren't trees but logs and stones, which you can look over unless they are really big.
+const LOW := 0.44
+const BIG := 0.9
+
 static var _scene: PackedScene
 static var _pictures := {}
 static var _looks := {}
@@ -104,12 +108,23 @@ func ground(at: Vector3) -> float:
 	var land := height(at)
 	if maxf(absf(at.x - tower.x), absf(at.z - tower.z)) < ON_DECK and at.y > tower.y + DECK - 1.0:
 		return tower.y + DECK
-	var way := Vector2(bridge.way[0], bridge.way[1])
-	var from := Vector2(at.x - bridge.at[0], at.z - bridge.at[1])
-	var along := absf(from.dot(way))
-	if along < bridge.long + 0.3 and absf(from.dot(way.orthogonal())) < bridge.wide + 0.1:
-		return maxf(land, lerpf(bridge.deck, land, smoothstep(bridge.long - 0.05, bridge.long + 0.3, along)))
+	var from := _from_bridge(at).abs()
+	if from.x < bridge.long + 0.3 and from.y < bridge.wide + 0.1:
+		return maxf(land, lerpf(bridge.deck, land, smoothstep(bridge.long - 0.05, bridge.long + 0.3, from.x)))
 	return land
+
+
+## How far somewhere is from the middle of the footbridge, along it and to the side.
+func _from_bridge(at: Vector3) -> Vector2:
+	var from := Vector2(at.x - bridge.at[0], at.z - bridge.at[1])
+	var way := Vector2(bridge.way[0], bridge.way[1])
+	return Vector2(from.dot(way), from.dot(way.orthogonal()))
+
+
+## How much room there is to either side on the footbridge. Nothing if somewhere isn't on it.
+func room_on_bridge(at: Vector3) -> float:
+	var from := _from_bridge(at).abs()
+	return maxf(0.0, bridge.wide - from.y) if from.x < bridge.long else 0.0
 
 
 ## How high the water is, or far down where there is none.
@@ -121,6 +136,40 @@ func water_at(at: Vector3) -> float:
 
 
 ## The land is something to stand on and to hide behind, and so are the trees.
+## Whether a tree, a boulder or the tent is in the way of somebody looking at a place. They look over anything lower.
+func is_hidden(at: Vector3, from: Vector3) -> bool:
+	var eye := Vector2(from.x, from.z)
+	var place := Vector2(at.x, at.z)
+	return trunks.any(func(trunk: Vector3) -> bool:
+		var middle := Vector2(trunk.x, trunk.y)
+		return (trunk.z < LOW or trunk.z >= BIG) and Geometry2D.get_closest_point_to_segment(middle, eye, place).distance_to(middle) < trunk.z)
+
+
+## Which point of the trail is closest.
+func closest(at: Vector3) -> int:
+	var best := 0
+	for i in trail.size():
+		if trail[i].distance_squared_to(at) < trail[best].distance_squared_to(at):
+			best = i
+	return best
+
+
+## The way in from outside and then along the trail, whichever way round is shorter, to where that is closest to a point.
+func way_in(to: Vector3) -> Array:
+	var there := closest(to)
+	var along := trail.slice(0, there + 1)
+	if there > trail.size() / 2:
+		along = trail.slice(there)
+		along.reverse()
+	return access + along
+
+
+func way_out(from: Vector3) -> Array:
+	var way := way_in(from)
+	way.reverse()
+	return way
+
+
 func _make_solid() -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.STRUCTURE
@@ -140,7 +189,7 @@ func _make_solid() -> void:
 		var around := CollisionShape3D.new()
 		around.shape = CylinderShape3D.new()
 		around.shape.radius = trunk.z
-		around.shape.height = 5.0 if trunk.z < 0.44 else 1.0
+		around.shape.height = 5.0 if trunk.z < LOW else 1.0
 		around.position = Vector3(trunk.x, height(Vector3(trunk.x, 0, trunk.y)) + around.shape.height / 2 - 0.4, trunk.y)
 		body.add_child(around)
 

@@ -91,7 +91,7 @@ func test_a_hiker_who_finds_somebody_rings_999_and_stays_with_them() -> void:
 	check(heard.any(func(h: Dictionary) -> bool: return h.event == "emergency_call" and h.alert and h.data.room == "old_oak"), "it isn't said where: %s" % [heard])
 	check("already" in await refusal("call_999", {"service": "ambulance", "reason": "Somebody is lying on the trail"}), "one is on its way")
 	var furthest := 0.0
-	while _crew("Paramedic").is_empty() and furthest < 9.0:
+	while not home.trouble.crews.is_near(body.global_position, 9.0) and furthest < 9.0:
 		furthest = maxf(furthest, _apart(hiker, body))
 		await get_tree().physics_frame
 	check(furthest < 2.5, "they were %.1f m away while they waited" % furthest)
@@ -138,3 +138,158 @@ func test_nobody_goes_near_while_it_is_still_there() -> void:
 	check(_apart(hiker, it) > 4.0, "they walked right up to it: %.1f m" % _apart(hiker, it))
 	it.visible = false
 	await until(func() -> bool: return _is_with(hiker, body), 30, "them going to look once it has gone")
+
+
+## Logs to sit on aren't trees.
+func test_somebody_who_fell_over_a_log_is_seen() -> void:
+	home.scout.free()
+	var hiker: Node3D = home.welcome("person", "Hiker", home.CAMP + Vector3(4, 0, 4))
+	hiker.obedient = true
+	for turn in 4:
+		var body: Node3D = home.welcome("person", "Hiker", home.CAMP + Vector3(1.5, 0, 1.5))
+		body.rotation.y = turn * PI / 2
+		await seconds(0.1)
+		home.trouble.creature._strike(body)
+		await seconds(1.5)
+		var unseen := 0
+		for i in 12:
+			hiker.global_position = body.global_position + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12) * 2.2
+			hiker.look_at(body.global_position * Vector3(1, 0, 1) + Vector3.UP * hiker.global_position.y)
+			unseen += int(not home.trouble.witnesses.sees(hiker, body))
+		equal(unseen, 0, "sides from which nobody would see them")
+		body.free()
+
+
+# ---------- looking for others ----------
+func _taken() -> int:
+	return times_heard("emergency_help", {"service": "ambulance", "outcome": "casualty_taken_to_hospital"})
+
+
+func _call(service: String, reason := "Somebody is lying on the trail") -> void:
+	await ask("call_999", {"service": service, "reason": reason})
+
+
+## Everybody who came has gone again, and each service can be called again.
+func _all_over(limit: float) -> void:
+	await until(func() -> bool: return not home.living().any(func(b: Node3D) -> bool: return b.has_meta("duty")), limit, "everybody leaving")
+	await seconds(1.0)
+	equal(home.trouble.crews._out, {}, "services that think they are still out")
+	equal(home.trouble.down().size(), 0, "people still lying there")
+
+
+func test_paramedics_come_back_for_everybody_they_are_told_about() -> void:
+	home.scout.free()
+	home.trouble.crews._out["police"] = Vector3.ZERO  # they stay out of it
+	await _victim(121)
+	await _victim(46)
+	await _call("ambulance", "Someone collapsed next to the scout tower")
+	var first: Array = home.trouble.down().filter(func(b: Node3D) -> bool: return b.has_meta("reported"))
+	check(first.size() == 1 and home.far_from("scout_tower", first[0].global_position) < 8.0, "nobody was sent to the tower")
+	await _call("ambulance", "There is a second one by the footbridge")
+	check("already" in await refusal("call_999", {"service": "ambulance", "reason": "Hurry up"}), "both are known")
+	await until(func() -> bool: return _taken() == 2, 700, "two people taken to hospital")
+	home.trouble.crews._out.erase("police")
+	await _all_over(60)
+
+
+func test_paramedics_look_round_for_others() -> void:
+	home.scout.free()
+	home.trouble.crews._out["police"] = Vector3.ZERO
+	var one := await _victim(60)
+	var other := await _victim(64, 8.0)
+	home.trouble.crews.tell("ambulance", one)
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "ambulance", "outcome": "another_casualty_found"}) == 1, 200, "them finding the other one")
+	check(is_instance_valid(other) and other.has_meta("reported"), "it was somebody else they found")
+	await until(func() -> bool: return _taken() == 2, 500, "both being taken to hospital")
+	home.trouble.crews._out.erase("police")
+	await _all_over(60)
+
+
+func test_police_search_the_woods_and_everybody_is_taken() -> void:
+	await _victim(60)
+	await _victim(180)
+	home.scout.free()
+	var camper: Node3D = home.welcome("person", "Hiker", home.CAMP + Vector3(1.5, 0, 1.5))
+	await seconds(0.1)
+	home.trouble.creature._strike(camper)
+	await _call("police", "A person is lying near the footbridge")
+	await until(func() -> bool: return times_heard("emergency_call", {"service": "ambulance", "by": "police"}) == 1, 200, "the police asking for an ambulance")
+	var in_the_way := 0
+	for i in 60 * 1000:
+		await get_tree().physics_frame
+		if _taken() == 3:
+			break
+		for body: Node3D in home.living().filter(func(b: Node3D) -> bool: return b.has_meta("down") and b.has_meta("crew")):
+			in_the_way += home.living().filter(func(b: Node3D) -> bool: return b != body and not b.has_meta("down") and b.get_meta("duty", "") != "ambulance" and _apart(b, body) < 1.8).size()
+	equal(_taken(), 3, "people taken to hospital")
+	equal(times_heard("emergency_help", {"outcome": "another_casualty_found"}), 2, "others who were found")
+	check(in_the_way < 60, "for %d moments somebody was in the paramedics' way" % in_the_way)
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "police", "outcome": "area_secured"}) == 1, 300, "the police being done")
+	await _all_over(200)
+
+
+func test_whoever_searches_goes_on_where_they_were_held_up() -> void:
+	home.scout.free()
+	var officer: Node3D = _hiker(20)
+	officer.set_meta("crew", true)
+	officer.set_meta("duty", "police")
+	var way: Array = home.woods.trail.slice(20, 200)
+	var over := [false]
+	var search := func() -> void:
+		await home.trouble.crews._search(officer, way)
+		over[0] = true
+	search.call()
+	var furthest := 0
+	var back := 0
+	for i in 60 * 120:
+		await get_tree().physics_frame
+		if over[0]:
+			break
+		if i == 60 * 50:
+			officer.interrupt()
+		var at: int = home.woods.closest(officer.global_position)
+		furthest = maxi(furthest, at)
+		back = maxi(back, furthest - at)
+	check(over[0] and furthest >= 198, "they gave up at %d" % furthest)
+	check(back < 4, "they went back %d points" % back)
+
+
+func test_the_police_want_to_know_what_the_hiker_saw() -> void:
+	home.scout.free()
+	await _victim(60)
+	var hiker := _hiker(52)
+	home.hike(hiker, false)
+	var talked := 0
+	var looks := 0
+	for i in 60 * 300:
+		await get_tree().physics_frame
+		if not is_instance_valid(hiker):
+			break
+		for officer: Node3D in _crew("Police officer"):
+			var to := (officer.global_position - hiker.global_position) * Vector3(1, 0, 1)
+			if to.length() < 1.8 and officer.pose == "phone" and hiker.pose == "stand":
+				talked += 1
+				looks += int(-hiker.global_basis.z.dot(to) > to.length() * 0.9 and officer.global_basis.z.dot(to) > to.length() * 0.9)
+	check(talked > 60 * 10, "nobody asked them anything (%d)" % talked)
+	check(looks > talked * 0.8, "they looked at each other for %d of %d moments" % [looks, talked])
+	check(not is_instance_valid(hiker), "they never went home")
+
+
+func test_paramedics_bring_the_police() -> void:
+	home.scout.free()
+	await _victim(130)  # far enough away that the police meet them there
+	await _call("ambulance")
+	await until(func() -> bool: return times_heard("emergency_call", {"service": "police", "by": "paramedics"}) == 1, 200, "the paramedics asking for the police")
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "police", "outcome": "area_secured"}) == 1, 500, "the police having a look round")
+
+
+func test_whoever_is_called_for_nothing_looks_round_where_they_were_sent() -> void:
+	home.scout.free()
+	await _call("ambulance", "I think someone fell at the old oak")
+	var closest := [INF]
+	await until(func() -> bool:
+		for medic: Node3D in _crew("Paramedic"):
+			closest[0] = minf(closest[0], home.far_from("old_oak", medic.global_position))
+		return times_heard("emergency_help", {"service": "ambulance", "outcome": "nobody_found"}) == 1, 400, "them giving up")
+	check(closest[0] < 6.0, "they never got closer to the oak than %.1f m" % closest[0])
+	await _all_over(60)

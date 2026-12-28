@@ -44,6 +44,23 @@ func test_it_attacks_and_leaves_somebody_on_the_ground() -> void:
 		check(absf(at.y - home.ground(at)) < 0.4, "their %s is %.2f m off the ground" % [joint, at.y - home.ground(at)])
 
 
+func test_whoever_is_attacked_on_the_footbridge_lies_on_its_planks() -> void:
+	var bridge: Dictionary = home.woods.bridge
+	home.trouble.creature._home = home
+	for turn in [0.0, PI]:
+		var hiker: Node3D = home.welcome("person", "Hiker", Vector3(bridge.at[0], 0, bridge.at[1]))
+		hiker.rotation.y = atan2(-bridge.way[0], -bridge.way[1]) + turn
+		await seconds(0.1)
+		check(hiker.global_position.y > home.woods.height(hiker.global_position) + 0.3, "they aren't on the bridge")
+		home.trouble.creature._strike(hiker)
+		await seconds(2.0)
+		for joint: String in ["hips", "head", "chest"]:
+			var at: Vector3 = hiker._body.where(joint)
+			var above: float = at.y - bridge.deck
+			check(above > 0.0 and above < 0.4, "their %s is %.2f m above the planks" % [joint, above])
+		hiker.free()
+
+
 func test_nothing_the_ai_reads_gives_the_name_away() -> void:
 	home.trouble.start("skinwalker")
 	await until(func() -> bool: return times_heard("scream") > 0, 240, "a scream")

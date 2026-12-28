@@ -33,7 +33,7 @@ func _physics_process(delta: float) -> void:
 		if not _has_eyes_open(who):
 			continue
 		for body: Node3D in down:
-			if not body.get_instance_id() in who.get_meta("knows", []) and sees(who, body):
+			if _is_new(who, body) and sees(who, body):
 				who.set_meta("found", body)
 				who.interrupt()
 				break
@@ -46,6 +46,19 @@ func _has_eyes_open(who: Node3D) -> bool:
 	return who._body.searching if who.has_meta("crew") else who.pose != "climb"
 
 
+## Whether they'd stop for this one. Paramedics go on past whoever will be fetched anyway, and officers past whoever is
+## being looked after.
+func _is_new(who: Node3D, body: Node3D) -> bool:
+	if body.get_instance_id() in who.get_meta("knows", []):
+		return false
+	match who.get_meta("duty", ""):
+		"":
+			return true
+		"ambulance":
+			return not body.has_meta("reported")
+	return not body.has_meta("guarded") and not body.has_meta("crew")
+
+
 ## Whether somebody would notice a body from where they are, looking the way they do.
 func sees(who: Node3D, body: Node3D) -> bool:
 	var to := (body.global_position - who.global_position) * Vector3(1, 0, 1)
@@ -54,12 +67,7 @@ func sees(who: Node3D, body: Node3D) -> bool:
 		return false
 	if far > 2.0 and -who.global_basis.z.dot(to) < far * (0.0 if who._body.searching else 0.4):
 		return false
-	var from := Vector2(who.global_position.x, who.global_position.z)
-	return ["head", "hips"].any(func(joint: String) -> bool:
-		var at: Vector3 = body._body.where(joint)
-		return not home.woods.trunks.any(func(tree: Vector3) -> bool:
-			var middle := Vector2(tree.x, tree.y)
-			return Geometry2D.get_closest_point_to_segment(middle, from, Vector2(at.x, at.z)).distance_to(middle) < tree.z))
+	return ["head", "hips"].any(func(joint: String) -> bool: return not home.woods.is_hidden(body._body.where(joint), who.global_position))
 
 
 ## Still about, and unhurt.
@@ -68,7 +76,7 @@ func is_fine(who: Variant) -> bool:
 
 
 ## Whether there is still something they can do for whoever is down.
-func _matters(who: Variant, body: Variant) -> bool:
+func matters(who: Variant, body: Variant) -> bool:
 	return is_fine(who) and is_instance_valid(body) and body.has_meta("down")
 
 
@@ -76,43 +84,46 @@ func _matters(who: Variant, body: Variant) -> bool:
 ## They can't believe it, run over, see how bad it is and ring 999. Then they wait there until somebody has taken over.
 func help(who: Node3D) -> void:
 	var body: Variant = who.get_meta("found")
-	var known: Array = who.get_meta("knows", [])
-	if is_instance_valid(body):
-		known = known + [body.get_instance_id()]
 	var pace: float = who.pace
 	who.pose = "stand"
-	if _matters(who, body) and get_parent().is_crew_near(body.global_position, COMING):
+	if matters(who, body) and get_parent().crews.is_near(body.global_position, COMING):
 		who.face(body.global_position)
 		await who.stay(randf_range(3, 7))  # somebody is seeing to them, so they have a look and turn back
 	else:
 		await go_and_see(who, body)
 		await _ring(who, body)
 		await wait_with(who, body)
+		await _tell_the_police(who)
 	if is_fine(who):
 		who.pace = pace
-		who.pose = "stand"
-		who.set_meta("knows", known)
-		who.remove_meta("found")
-		who.remove_meta("spot")
+		done_with(who, body)
+
+
+## They go on with whatever they were doing, and don't stop for the same body again.
+func done_with(who: Node3D, body: Variant) -> void:
+	who.pose = "stand"
+	who.set_meta("knows", who.get_meta("knows", []) + ([body.get_instance_id()] if is_instance_valid(body) else [0]))
+	who.remove_meta("found")
+	who.remove_meta("spot")
 
 
 ## Run over and kneel down beside them, once it looks safe.
-func go_and_see(who: Node3D, body: Variant) -> void:
-	if _matters(who, body):
+func go_and_see(who: Node3D, body: Variant, shocked := true) -> void:
+	if shocked and matters(who, body):
 		who.face(body.global_position)
 		await who.stay(randf_range(0.8, 1.6))
-	while _matters(who, body) and _is_dangerous(body):
+	while matters(who, body) and _is_dangerous(body):
 		who.face(body.global_position)
 		await who.stay(0.5)
 	who.pace = maxf(who.pace, RUN)
 	for attempt in 3:
-		if not _matters(who, body):
+		if not matters(who, body):
 			return
 		var spot := _beside(who, body)
 		who.set_meta("spot", spot)
 		if await who.walk_to(spot):
 			break
-	if _matters(who, body):
+	if matters(who, body):
 		who.face(body._body.where("chest"))
 		who.pose = "kneel"
 		await who.stay(randf_range(3, 6))
@@ -125,25 +136,24 @@ func _is_dangerous(body: Node3D) -> bool:
 
 ## Only the first of them rings, and they stay on the line for a while.
 func _ring(who: Node3D, body: Variant) -> void:
-	if not _matters(who, body) or body.has_meta("rung"):
+	if not matters(who, body) or body.has_meta("rung"):
 		return
 	body.set_meta("rung", true)
 	who._body.calling = true
 	await who.stay(randf_range(5, 9))
-	if _matters(who, body):
+	if matters(who, body):
 		for service: String in ["ambulance", "police"]:
-			if get_parent().tell(service, body):
-				home.report("emergency_call", {"service": service, "reason": "Somebody is lying here, badly hurt", "by": "phone"}.merged(get_parent().place_of(body)), true)
+			if get_parent().crews.tell(service, body):
+				home.report("emergency_call", {"service": service, "reason": get_parent().crews.HURT, "by": "phone"}.merged(home.nearby(body.global_position)), true)
 		await who.stay(randf_range(6, 12))
 	if is_instance_valid(who):
 		who._body.calling = false
 
 
 ## Kneel with them, get up now and then to look out for help, and keep out of its way when it comes.
-func wait_with(who: Node3D, body: Variant) -> void:
-	var left := PATIENCE
+func wait_with(who: Node3D, body: Variant, left := PATIENCE, help_is := "") -> void:
 	var change := randf_range(6, 14)
-	while _matters(who, body) and left > 0.0 and not get_parent().is_crew_near(body.global_position, COMING, "ambulance"):
+	while matters(who, body) and left > 0.0 and not get_parent().crews.is_near(body.global_position, COMING, help_is):
 		change -= 0.5
 		left -= 0.5
 		if change <= 0.0:
@@ -151,26 +161,39 @@ func wait_with(who: Node3D, body: Variant) -> void:
 			var looks_out: bool = who.pose == "kneel"
 			who.pose = "stand" if looks_out else "kneel"
 			who._body.searching = looks_out
-			who.face(get_parent().way_out(who.global_position)[8] if looks_out else body._body.where("chest"))
+			who.face(home.woods.way_out(who.global_position)[8] if looks_out else body._body.where("chest"))
 		await who.stay(0.5)
 	if not is_fine(who):
 		return
 	who._body.searching = false
 	who.pose = "stand"
-	if _matters(who, body) and left > 0.0:
-		var spot := _aside(who, body)
+	if matters(who, body) and left > 0.0:
+		var spot := aside(who, body.global_position)
 		who.set_meta("spot", spot)
 		await who.walk_to(spot)
 	var place := who.global_position
-	while _matters(who, body) and left > 0.0:
+	while matters(who, body) and left > 0.0:
 		place = body.global_position
 		who.face(place)
 		await who.stay(1.0)
 		left -= 1.0
 	for i in 60:  # they see them off
-		if not is_fine(who) or not get_parent().is_crew_near(place, COMING, "ambulance"):
+		if not is_fine(who) or not get_parent().crews.is_near(place, COMING, "ambulance"):
 			break
 		await who.stay(1.0)
+
+
+## If an officer is there, they wait until they have been asked what they saw.
+func _tell_the_police(who: Node3D) -> void:
+	if not is_fine(who):
+		return
+	who.set_meta("witness", true)
+	for i in 90:
+		if not is_fine(who) or not who.has_meta("witness") or not get_parent().crews.is_near(who.global_position, COMING, "police"):
+			break
+		await who.stay(1.0)
+	if is_instance_valid(who):
+		who.remove_meta("witness")
 
 
 # ---------- where to be ----------
@@ -183,8 +206,7 @@ func _beside(who: Node3D, body: Node3D) -> Vector3:
 
 
 ## Off the trail and away from where the crew comes along, with a view of what is going on.
-func _aside(who: Node3D, body: Node3D) -> Vector3:
-	var at := body.global_position
+func aside(who: Node3D, at: Vector3) -> Vector3:
 	var trail: Array = home.woods.trail
 	var spots: Array = range(16).map(func(i: int) -> Vector3: return at + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16.0) * ASIDE)
 	var clear := spots.filter(func(spot: Vector3) -> bool:

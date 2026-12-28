@@ -145,12 +145,12 @@ func _strike(prey: Node3D) -> void:
 	prey.pose = "fallen"
 	prey.collision_layer = 0
 	var at := prey.global_position
-	at.y = _home.woods.height(at)
+	at.y = _home.ground(at)
 	prey.global_position = at
-	# They lie along the slope.
-	var tilt := Vector3(_home.woods.height(at + Vector3.LEFT * 0.6) - _home.woods.height(at + Vector3.RIGHT * 0.6), 1.2,
-		_home.woods.height(at + Vector3.FORWARD * 0.6) - _home.woods.height(at + Vector3.BACK * 0.6)).normalized()
-	prey._body.global_basis = Basis(Quaternion(Vector3.UP, tilt)) * prey.global_basis
+	if not _home.woods.room_on_bridge(at):  # they lie along the slope
+		var tilt := Vector3(_home.woods.height(at + Vector3.LEFT * 0.6) - _home.woods.height(at + Vector3.RIGHT * 0.6), 1.2,
+			_home.woods.height(at + Vector3.FORWARD * 0.6) - _home.woods.height(at + Vector3.BACK * 0.6)).normalized()
+		prey._body.global_basis = Basis(Quaternion(Vector3.UP, tilt)) * prey.global_basis
 	for part in prey._body._bones.get_children():
 		if part is MeshInstance3D and part.material_override is ShaderMaterial:
 			part.material_override.set_shader_parameter("torn", 1.0)
@@ -165,17 +165,20 @@ func _strike(prey: Node3D) -> void:
 	_wait = randf_range(3, 6)
 
 
-## The ground around them, which goes up and down like the rest of it.
+## The ground around them, which goes up and down like the rest of it, or the planks of the bridge from one side to the other.
 func _soaked(at: Vector3) -> MeshInstance3D:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cells := 12
+	var room: float = _home.woods.room_on_bridge(at)
+	var way := Vector3(_home.woods.bridge.way[0], 0, _home.woods.bridge.way[1]) if room else Vector3.RIGHT
+	var across := way.cross(Vector3.DOWN) * (minf(1.7, 2.0 * room) if room else 1.7)
 	for i in cells + 1:
 		for j in cells + 1:
-			var spot := Vector3(i / float(cells) - 0.5, 0, j / float(cells) - 0.5) * 1.7
+			var spot := way * (i / float(cells) - 0.5) * 1.7 + across * (j / float(cells) - 0.5)
 			tool.set_uv(Vector2(i, j) / cells)
 			tool.set_normal(Vector3.UP)
-			tool.add_vertex(Vector3(spot.x, _home.woods.height(at + spot) - at.y + 0.022, spot.z))
+			tool.add_vertex(Vector3(spot.x, (0.0 if room else _home.woods.height(at + spot) - at.y) + 0.022, spot.z))
 	for i in cells:
 		for j in cells:
 			var a := i * (cells + 1) + j

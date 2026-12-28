@@ -109,6 +109,22 @@ func _on_land(at: Vector3) -> Vector3:
 	return Vector3(at.x, woods.height(at), at.z)
 
 
+## How many metres somewhere is from the middle of an area.
+func far_from(area: String, at: Vector3) -> float:
+	var middle: Vector3 = CAMERAS[area][1]
+	return Vector2(middle.x - at.x, middle.z - at.z).length()
+
+
+## What to say about where something happened: the area it is in, or the closest one.
+func nearby(at: Vector3) -> Dictionary:
+	var area := room_at(at)
+	if area:
+		return {"room": area}
+	var areas := CAMERAS.keys()
+	areas.sort_custom(func(a: String, b: String) -> bool: return far_from(a, at) < far_from(b, at))
+	return {"near": areas[0]}
+
+
 func called() -> String:
 	return PLACE.get_slice(",", 0)
 
@@ -171,7 +187,7 @@ func drop_torch(being: Node3D) -> void:
 	for torch: Node3D in being.find_children("Torch", "SpotLight3D", true, false):
 		var at := being.global_position + Vector3(0.9, 0, 0).rotated(Vector3.UP, randf() * TAU)
 		torch.reparent(being)
-		torch.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(at.x, woods.height(at) + 0.07, at.z))
+		torch.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(at.x, ground(at) + 0.07, at.z))
 
 
 ## What to wear for a winter's walk. Most have their coat closed, and in the rain their hood up.
@@ -211,7 +227,7 @@ func hike(hiker: Node3D, backwards := randf() < 0.5) -> void:
 			await witnesses.help(hiker)
 			if witnesses.is_fine(hiker):
 				goes_home = true
-				way = trouble.way_out(hiker.global_position)
+				way = woods.way_out(hiker.global_position)
 				start = await _join(hiker, way)
 			continue
 		# Every now and then they stop to look at something.
