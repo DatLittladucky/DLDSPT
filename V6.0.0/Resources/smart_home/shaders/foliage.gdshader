@@ -36,7 +36,7 @@ void fragment() {
 	}
 	vec3 green = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	green *= mix(0.62, 1.3, dice.y) * mix(0.8, 1.18, noise3(spot * 1.3)) * mix(0.85, 1.1, smoothstep(0.0, 0.12, leaf));
-	green = mix(green, green * vec3(1.5, 1.15, 0.5), 0.35 * step(0.8, dice.x));  // some are turning
+	green = mix(green, green * vec3(1.5, 1.15, 0.5), 0.25 * step(0.9, dice.x));  // a few are yellow
 	vec3 way = normalize(normalize(out_way) + (vec3(dice, random(dice)) - 0.5) * 0.9);
 	float cover = smoothstep(0.35, 0.9, snow) * smoothstep(0.0, 0.5, way.y + 0.4 * (dice.y - 0.5));
 	ALBEDO = mix(green, vec3(0.8, 0.84, 0.9), cover);

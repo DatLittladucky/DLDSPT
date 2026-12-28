@@ -66,11 +66,9 @@ void fragment() {
 		color *= mix(0.45, 1.3, ridges) * mix(0.8, 1.15, worn);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.1;
-	} else if (made_of > 0.15) {  // siding
-		float board = world.y * 5.5;
-		float tall = fwidth(board);
-		color *= mix(1.0, 0.75 + 0.25 * smoothstep(0.0, 0.15 + tall, fract(board)), clamp(1.5 - tall, 0.0, 1.0));
-		color *= mix(0.86, 1.05, noise(vec2(world.x + world.z, world.y) * vec2(0.8, 0.5)));
+	} else if (made_of > 0.15) {  // stucco
+		color *= mix(1.0, mix(0.86, 1.1, noise3(world * 28.0)), seen(pixel * 28.0));
+		color *= mix(0.9, 1.05, noise(vec2(world.x + world.z, world.y) * vec2(0.8, 0.5)));
 		color *= mix(0.75, 1.0, smoothstep(0.0, 0.7, world.y));
 		ROUGHNESS = 0.9;
 	} else {  // shingles

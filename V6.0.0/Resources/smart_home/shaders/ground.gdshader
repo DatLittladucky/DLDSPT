@@ -34,7 +34,7 @@ void fragment() {
 	float fallen = step(0.9 - 0.12 * noise(at * 0.35 + 5.0), random(floor(at * 5.0) + 3.0)) * step(length(leaf * vec2(1.0, 1.8)), 0.17);
 
 	float mulch = smoothstep(-0.03, 0.05, into_beds(at) + ragged);
-	c = mix(c, vec3(0.075, 0.05, 0.034) * mix(0.5, 1.6, noise(at * 31.0) * 0.6 + noise(at * 9.0) * 0.4), mulch);
+	c = mix(c, vec3(0.17, 0.085, 0.035) * mix(0.4, 1.7, noise(at * vec2(60.0, 14.0)) * 0.5 + noise(at * vec2(13.0, 55.0)) * 0.5), mulch);
 
 	float path = into(at, vec2(-9.0, 4.75), vec2(-2.3, 6.05));
 	float driveway = into(at, vec2(-9.0, 8.1), vec2(-1.1, 11.5));

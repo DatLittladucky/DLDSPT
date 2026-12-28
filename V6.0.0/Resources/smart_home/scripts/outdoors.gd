@@ -185,7 +185,7 @@ func _blades(dice: RandomNumberGenerator) -> ArrayMesh:
 	var heights := PackedVector2Array()
 	for i in 9:
 		var root := Vector3(dice.randf_range(-0.09, 0.09), 0, dice.randf_range(-0.09, 0.09))
-		var across := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * 0.006
+		var across := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * 0.011  # St. Augustine grass is broad
 		var tip := root + Vector3(dice.randf_range(-0.045, 0.045), dice.randf_range(0.05, 0.085), dice.randf_range(-0.045, 0.045))
 		points.append_array([root - across, root + across, tip])
 		normals.append_array([Vector3.UP, Vector3.UP, Vector3.UP])
@@ -220,8 +220,8 @@ func _tree_line() -> void:
 func _build_sky() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = 45.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 26.0
 	add_child(_sun)
 	_world = Environment.new()
 	_world.background_mode = Environment.BG_SKY

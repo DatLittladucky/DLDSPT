@@ -20,6 +20,14 @@ func _enter_tree() -> void:
 	add_to_group("dusk")
 
 
+func _ready() -> void:
+	super()
+	# Nobody would miss the shadows of things this far off, and they are a lot of work.
+	if Vector2(position.x - 7.0, position.z - 6.0).length() > 16.0:
+		for part: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## How dark it is, from 0 to 1. Late at night most people are asleep, but the street lamps stay on.
 func dusk(dark: float, late: bool) -> void:
 	if _lamp:
@@ -57,11 +65,88 @@ func _limb(from: Vector3, to: Vector3, thick: float, thin: float, bend := Vector
 	Shapes.loft(self, rings, Vector3.ZERO, Shapes.finish(Color("5b4c3d"), Shapes.BARK), 9, 2)
 
 
-func _build_tree() -> void:
-	size = Vector3(0.45, 3.0, 0.45)
-	var variant := absi(hash(String(name))) % 4
+## A live oak: short, far wider than it is tall, and hung with Spanish moss.
+func _build_oak() -> void:
+	size = Vector3(0.6, 3.0, 0.6)
+	var variant := absi(hash(String(name))) % 3
 	_dice.seed = variant * 77 + 5
-	_leaves(_grow(Vector3.ZERO, 5.4, 1.75, 85), _main(LEAVES), 0.46, variant)
+	var clumps := _grow(Vector3.ZERO, 5.2, 2.6, 80, 0.75)
+	_leaves(clumps, _main(LEAVES), 0.5, variant)
+	_moss(clumps, 55)
+
+
+## A sabal palm, the state tree.
+func _build_palm() -> void:
+	size = Vector3(0.4, 3.0, 0.4)
+	var tall := _dice.randf_range(3.8, 5.6)
+	var lean := Vector3(_dice.randf_range(-0.25, 0.25), 0, _dice.randf_range(-0.25, 0.25))
+	var rings := [[-0.1, 0.24, 0.24]]
+	for i in int(tall / 0.22):
+		var far := i * 0.22 / tall
+		var wide := 0.17 if i % 2 == 0 else 0.145
+		rings.append([i * 0.22 + 0.1, wide, wide, lean.x * far * far, lean.z * far * far])
+	rings.append([tall + 0.15, 0.22, 0.22, lean.x, lean.z])
+	Shapes.loft(self, rings, Vector3.ZERO, Shapes.finish(Color("6e6252"), Shapes.BARK), 9, 1)
+	var top := lean + Vector3(0, tall + 0.1, 0)
+	_fronds(top, 24, -0.35, 1.3, 0.55, 1.0, Color("4f6b33"))
+	_fronds(top - Vector3(0, 0.25, 0), 7, -1.2, -0.7, 0.4, 0.8, Color("8a7248"))  # dead ones
+
+
+## Saw palmetto, which comes up wherever it likes.
+func _build_palmetto() -> void:
+	in_the_way = false
+	size = Vector3(1.0, 0.8, 1.0)
+	_fronds(Vector3(0, 0.05, 0), 11, 0.35, 1.25, 0.35, 0.55, Color("5a7440"))
+
+
+## Fan leaves on stalks, all round one point. `low` and `high` are how steeply the stalks rise, in radians.
+func _fronds(from: Vector3, count: int, low: float, high: float, stalk: float, blade: float, tint: Color) -> void:
+	var points := PackedVector3Array()
+	var triangles := PackedInt32Array()
+	for i in count:
+		var turn := TAU * i / count + _dice.randf_range(-0.2, 0.2)
+		var rise := _dice.randf_range(low, high)
+		var way := Vector3(cos(turn) * cos(rise), sin(rise), sin(turn) * cos(rise))
+		var side := way.cross(Vector3.UP).normalized()
+		var end := from + way * stalk * _dice.randf_range(0.8, 1.2)
+		_leaf_of(points, triangles, from - side * 0.02, end, from + side * 0.02)
+		for k in 15:
+			var a := lerpf(-1.25, 1.25, k / 14.0)
+			var out := way * cos(a) + side * sin(a)
+			var long := blade * (1.0 - 0.2 * absf(a)) * _dice.randf_range(0.85, 1.15)
+			var across := out.cross(side.cross(way)).normalized() * long * 0.055
+			var middle := end + out * long * 0.55
+			var tip := end + out * long + Vector3(0, -long * _dice.randf_range(0.2, 0.55), 0)
+			_leaf_of(points, triangles, end, middle - across, middle + across)
+			_leaf_of(points, triangles, middle - across, tip, middle + across)
+	Shapes.add(self, Shapes.smooth(points, triangles), Vector3.ZERO, Shapes.finish(tint, Shapes.PAINT))
+
+
+## A triangle that can be seen from both sides.
+func _leaf_of(points: PackedVector3Array, triangles: PackedInt32Array, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var first := points.size()
+	points.append_array([a, b, c, a, c, b])
+	for i in 6:
+		triangles.append(first + i)
+
+
+## Grey beards hanging under the clumps of leaves.
+func _moss(clumps: Array, strands: int) -> void:
+	var points := PackedVector3Array()
+	var triangles := PackedInt32Array()
+	for clump: Array in clumps:
+		for i in strands:
+			var at: Vector3 = clump[0] + Vector3(_dice.randf_range(-0.8, 0.8), _dice.randf_range(-0.9, -0.3), _dice.randf_range(-0.8, 0.8)) * clump[1]
+			var side := Vector3.RIGHT.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(0.004, 0.009)
+			var long := _dice.randf_range(0.3, 0.95)
+			for step in 4:
+				var next := at + Vector3(_dice.randf_range(-0.05, 0.05), -long / 4.0, _dice.randf_range(-0.05, 0.05))
+				var narrower := side * 0.75
+				_leaf_of(points, triangles, at - side, at + side, next + narrower)
+				_leaf_of(points, triangles, at - side, next + narrower, next - narrower)
+				at = next
+				side = narrower
+	Shapes.add(self, Shapes.smooth(points, triangles), Vector3.ZERO, Shapes.finish(Color("8c957e"), Shapes.PAINT))
 
 
 ## The neighbours' trees, which are only seen from far away.
@@ -70,13 +155,14 @@ func _build_grove() -> void:
 	var clumps := []
 	for at: Vector2 in [Vector2(-17.6, -1.2), Vector2(-17.8, 14.0), Vector2(-31, -2), Vector2(-33, 13), Vector2(-32, 28), Vector2(-17.6, 29), Vector2(-6.2, 21.5), Vector2(13, 24), Vector2(23.5, 19),
 			Vector2(24.5, 9), Vector2(24, -3), Vector2(14, -9), Vector2(-4.5, -8), Vector2(-17.8, -17), Vector2(26, 27), Vector2(-6.4, 33), Vector2(-34, -15)]:
-		clumps.append_array(_grow(Vector3(at.x, 0, at.y), _dice.randf_range(5.5, 8.5), _dice.randf_range(1.9, 2.7), 30))
+		clumps.append_array(_grow(Vector3(at.x, 0, at.y), _dice.randf_range(5.0, 7.0), _dice.randf_range(2.4, 3.2), 30, 0.75))
 	_leaves(clumps, _main(LEAVES), 0.75, 0)
+	_moss(clumps, 14)
 
 
 ## The wood of a tree. Returns where its leaves go.
-func _grow(foot: Vector3, tall: float, spread: float, cards: int) -> Array:
-	var fork := tall * _dice.randf_range(0.26, 0.34)
+func _grow(foot: Vector3, tall: float, spread: float, cards: int, low := 1.0) -> Array:
+	var fork := tall * _dice.randf_range(0.26, 0.34) * low
 	var lean := Vector3(_dice.randf_range(-0.15, 0.15), 0, _dice.randf_range(-0.15, 0.15))
 	var trunk := Shapes.loft(self, [[-0.1, 0.3, 0.3], [0.08, 0.23, 0.22], [0.35, 0.165, 0.16], [fork * 0.6, 0.14, 0.14, lean.x * 0.5, lean.z * 0.5], [fork, 0.125, 0.125, lean.x, lean.z],
 		[lerpf(fork, tall, 0.35), 0.075, 0.075, lean.x * 1.6 + 0.06, lean.z * 1.5], [lerpf(fork, tall, 0.72), 0.025, 0.025, lean.x * 1.3, lean.z * 1.2]], Vector3.ZERO,
@@ -308,7 +394,7 @@ func _build_hose() -> void:
 
 func _build_shed() -> void:
 	size = Vector3(2.2, 2.0, 1.7)
-	var walls := Shapes.finish(_main(Color("8b8f86")), Shapes.SIDING)
+	var walls := Shapes.finish(_main(Color("8b8f86")), Shapes.STUCCO)
 	Shapes.slab(self, Vector3(2.1, 1.9, 1.6), Vector3(0, 0.95, 0), walls)
 	_roof(2.45, 0.75, 1.95, 0, 1.9, 0, Color("4f4a45"), walls)
 	_box(1.06, 1.66, 0.04, 0.0, 0.86, 0.81, WHITE.darkened(0.1))
@@ -340,8 +426,8 @@ func _build_neighbour() -> void:
 	size = Vector3(11.5, 5.4, 8)
 	_night_owl = _dice.randf() < 0.3
 	var paint := _main(Color("c9bfa8"))
-	var walls := Shapes.finish(paint, Shapes.SIDING)
-	var tiles := Color("55504b").lerp(Color("5a463c"), _dice.randf())
+	var walls := Shapes.finish(paint, Shapes.STUCCO)
+	var tiles: Color = [Color("8d4f38"), Color("5d5852"), Color("7a4534"), Color("6b5a48")][_dice.randi() % 4]
 	var white := WHITE.darkened(0.06)
 	var mirror := -1.0 if _dice.randf() < 0.5 else 1.0
 	Shapes.slab(self, Vector3(11, 2.9, 7), Vector3(0, 1.45, 0), walls)

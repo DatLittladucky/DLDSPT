@@ -37,10 +37,10 @@ void fragment() {
 		bool facing_front = side.z > 0.0;
 		color = facing_front ? front : back;
 		if (facing_front ? front_outdoors : back_outdoors) {
-			float board = height * 5.5;
-			color *= 0.72 + 0.28 * smoothstep(0.0, 0.15 + pixel * 5.5, fract(board));
-			color *= mix(0.92, 1.05, random(vec2(floor(board), floor(at.x / 2.7 + random(vec2(floor(board), 1.0)) * 5.0))));
-			color *= mix(0.82, 1.05, noise(vec2(at.x * 1.3, height * 0.7)));
+			// Stucco, streaked by summer rain.
+			color *= mix(1.0, mix(0.86, 1.1, noise(at * 30.0)), seen(pixel * 30.0));
+			color *= mix(0.9, 1.05, noise(vec2(at.x * 1.3, height * 0.7)));
+			color *= 1.0 - 0.08 * smoothstep(0.6, 0.85, noise(vec2(at.x * 6.0, height * 0.5)));
 			color *= mix(0.72, 1.0, smoothstep(0.0, 0.7, height + 0.25 * noise(at * 3.0)));  // splashed by rain
 			color *= mix(0.86, 1.0, smoothstep(2.6, 2.35, height));
 		} else {

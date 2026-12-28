@@ -16,7 +16,7 @@ const METAL := 0.6
 const FUR := 0.5
 const SKIN := 0.4
 const BARK := 0.3
-const SIDING := 0.2
+const STUCCO := 0.2
 const SHINGLES := 0.1
 
 

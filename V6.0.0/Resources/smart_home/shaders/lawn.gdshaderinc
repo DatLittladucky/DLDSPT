@@ -27,8 +27,8 @@ float into_beds(vec2 at) {
 vec3 lawn(vec2 at) {
 	float broad = noise(at * 0.23) * 0.5 + noise(at * 0.9 + 7.0) * 0.5;
 	float fine = noise(at * 6.0) * 0.5 + noise(at * 23.0) * 0.5;
-	vec3 green = mix(vec3(0.052, 0.098, 0.026), vec3(0.13, 0.175, 0.052), broad * 0.65 + fine * 0.35);
-	// Dry patches, and darker clover.
-	green = mix(green, vec3(0.2, 0.17, 0.085), 0.65 * smoothstep(0.6, 0.85, noise(at * 0.55 + 30.0)) * mix(0.4, 1.0, fine));
+	vec3 green = mix(vec3(0.07, 0.125, 0.032), vec3(0.17, 0.23, 0.065), broad * 0.65 + fine * 0.35);
+	// Sand showing through, and weeds.
+	green = mix(green, vec3(0.38, 0.31, 0.2), 0.8 * smoothstep(0.66, 0.86, noise(at * 0.55 + 30.0)) * mix(0.4, 1.0, fine));
 	return mix(green, vec3(0.04, 0.1, 0.035), 0.55 * smoothstep(0.66, 0.8, noise(at * 1.1 + 60.0)));
 }
