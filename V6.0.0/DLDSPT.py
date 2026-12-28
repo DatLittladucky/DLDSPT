@@ -957,7 +957,8 @@ def set_theme():
     theme = input("Choose theme (light/dark/highcontrast/lunar): ").strip().lower()
     if theme not in THEMES:
         print("Invalid theme. Using light.")
-        theme = "light"    if theme == "lunar":
+        theme = "light"
+    if theme == "lunar":
         config["theme"] = "lunar"
     elif theme == "purplepink": # Keep purplepink for backwards compatibility
         config["theme"] = "lunar"
