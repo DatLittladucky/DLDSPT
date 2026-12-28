@@ -266,7 +266,7 @@ func _person_goal() -> Dictionary:
 	if pose == "phone":  # weight on one leg, shoulders rounded, chin down
 		return {"height": _stand_height - 0.012, "shift": 0.028, "pitch": Vector3(0, 0.05, 0.05), "trunk": Vector3(-0.1 + breath, -0.06, -0.07), "head": Vector3(-0.42, -0.14, 0.05),
 			"hip_left": Vector3(0.12, 0.16, -0.05), "knee_left": -0.22, "hip_right": Vector3(0, 0, -0.04),
-			"shoulder_right": Vector3(0.3, 0, -0.1), "elbow_right": Vector3(1.45, 0.45, 0), "shoulder_left": Vector3(-0.04, 0, 0), "elbow_left": 0.3}
+			"shoulder_right": Vector3(0.14, 0, -0.06), "elbow_right": Vector3(1.7, 0.5, 0), "shoulder_left": Vector3(-0.04, 0, 0), "elbow_left": 0.3}
 	if pose == "reach":
 		return {"height": _stand_height - 0.01, "trunk": Vector3(-0.09, -0.14, 0.02), "head": Vector3(-0.08, 0.08, 0), "knee_left": -0.12, "hip_left": 0.08,
 			"shoulder_right": Vector3(1.3, 0, -0.1), "elbow_right": 0.3, "shoulder_left": Vector3(-0.06, 0, 0), "elbow_left": 0.35}

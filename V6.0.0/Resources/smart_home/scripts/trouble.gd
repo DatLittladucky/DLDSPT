@@ -109,6 +109,7 @@ func _delivery() -> void:
 		await courier.stay(0.8)
 		bell.touch()
 		await courier.stay(0.5)
+		courier.face(STREET)
 		courier.pose = "phone"
 		await courier.stay(randf_range(8, 15))
 		courier.pose = "stand"
