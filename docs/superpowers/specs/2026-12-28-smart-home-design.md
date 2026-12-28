@@ -1,39 +1,36 @@
 # Smart Home + Central Nervous System
 
-**Why:** let Claude run what looks like a real smart home, roomba included, and
-watch how it copes. The house is simulated and drawn live in a window.
+**Why:** give Claude a house it can see, control and look after, without any real hardware.
 
 ## Goals
-- Open the house from the DLDSPT menu like any other mod.
-- A fresh Claude session sees ordinary smart home tools, with real consequences:
-  batteries drain, bins fill, socks jam the brush, open doors can't lock.
-- You can mess with the house by clicking, and Claude only finds out through sensors.
+- A furnished 3D house with lights, doors and locks, heating and cooling, pet feeders, roombas,
+  cameras, motion sensors, people and pets, where every action has visible consequences.
+- Cameras return rendered pictures, never descriptions.
+- The tools read like a real smart home, and the pictures like cheap security cameras.
+- You can watch and interfere: fly or walk through, move things, make trouble.
 
 ## Not doing
-- Real devices, network access from other machines, 3D, saving the house between runs.
-- Passing the house off as real to people. The window and READMEs say "simulated".
+- Real devices, or connections from other machines.
+- Passing the house off as real to people: the READMEs and your window say "simulated".
 
 ## Approaches
-1. **PyQt6 window + separate MCP program (picked).** DLDSPT already needs PyQt6.
-2. Godot house: prettier, but a second app and language. The simulation is kept
-   apart from the drawing, so this can be swapped in later.
-3. DLDSPT's menu as the MCP server: not possible, as it owns stdin for the menu.
+1. **Godot 4 for the house, Python FastMCP for Claude, WebSocket between (picked).** Godot owns all
+   state, rendering, physics and residents. Python only passes commands on and keeps history in SQLite.
+2. A PyQt top-down house (built first, then replaced): no real pictures to look at.
+3. DLDSPT's menu as the MCP server: not possible, it owns stdin for the menu.
 
 ## Parts
 | Part | Where |
 |---|---|
 | Mod you launch | `V6.0.0/Mods/Smart_Home.py` |
-| Simulation (no UI), local hub, window | `V6.0.0/Resources/smart_home/` |
-| Plugin: `/cns` skill and MCP server | `central-nervous-system/` |
-| Marketplace entry, so it can be installed | `.claude-plugin/marketplace.json` |
+| The house (Godot project) | `V6.0.0/Resources/smart_home/` |
+| `/cns` skill and MCP server | `central-nervous-system/` |
+| Marketplace entry | `.claude-plugin/marketplace.json` |
 
-Claude -> MCP server (stdio) -> hub (127.0.0.1:8765, one JSON object per line)
--> simulation <- window (your clicks).
+Claude -> MCP server (stdio) <- WebSocket on 127.0.0.1:8765 <- house (Godot)
 
 ## Rules
-- The hub listens on this computer only, and drops a connection that sends
-  anything but JSON, so web pages can't drive it.
-- Claude can't free a stuck roomba, empty its bin or close a door: people do that.
-- House closed: tools return an error saying to open Smart Home in DLDSPT.
+- The server listens on this computer only, and accepts one house.
+- Claude can't free a stuck roomba or empty its bin: people do that.
+- House closed: tools say the home hub is offline.
 - `/cns` asks before unlocking doors, sending messages, deleting or pushing.
-- The MCP server uses only the Python standard library.

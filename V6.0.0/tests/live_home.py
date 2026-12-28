@@ -67,7 +67,10 @@ class LiveHome:
 
     def close_house(self):
         if self.house and self.house.poll() is None:
-            os.killpg(self.house.pid, signal.SIGTERM)
+            if hasattr(os, "killpg"):
+                os.killpg(self.house.pid, signal.SIGTERM)  # xvfb-run and the Godot inside it
+            else:
+                self.house.terminate()  # Windows
             self.house.wait(10)
 
     def godot_output(self):

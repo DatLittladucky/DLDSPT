@@ -1,0 +1,62 @@
+# The simulated smart home
+
+A 3D house in Godot with people, pets, roombas and security cameras. Claude controls it through the
+[Central Nervous System plugin](../../../central-nervous-system/README.md). It is a simulation:
+no part of it talks to real hardware.
+
+Open it from the DLDSPT V6 menu, or open this folder in Godot 4.5 or newer and press F5.
+
+## Your window
+| To | Do |
+|---|---|
+| Fly | WASD, Q and E for down and up, hold the right mouse button to look |
+| Walk through the house | F |
+| Use something | Click it |
+| Move furniture and things | Drag; the wheel turns what you hold |
+| Remove a person, pet or thing | Point at it and press Delete |
+| Hide the panels | Tab |
+
+The panels set the time and speed, pick the weather (**Local weather** goes back to what Florida
+would do), add people, pets and things, make something happen (a delivery, a burglar, smoke, a
+power cut, mess) and show each command Claude sends and what came back.
+
+Without a graphics card the window skips antialiasing and lamp shadows, and camera pictures take
+a few seconds each.
+
+## How it works
+The house is the only source of truth. `central-nervous-system/server` is a bridge: it hosts a
+WebSocket server on `127.0.0.1:8765`, and the house connects to it and reconnects when needed.
+
+| From | Message |
+|---|---|
+| House | `{"type": "hello", "protocol": 1, "untouched": true}` |
+| Server | `{"type": "welcome", "protocol": 1, "restore": <saved state or null>}` |
+| Server | `{"id": 1, "action": "set_light", "room": "kitchen", "power": true}` |
+| House | `{"type": "result", "id": 1, "ok": true, "result": {...}}` or `"ok": false, "error": "..."` |
+| House | a binary picture: 4-byte big-endian header length, the JSON answer, then the JPEG |
+| House | `{"type": "event", "event": "doorbell", "data": {...}, "alert": false, "time": "..."}` |
+| House | `{"type": "state", "state": {...}}`, kept in SQLite for next time |
+
+| Where | What |
+|---|---|
+| `scenes/main.tscn` | The house: rooms, walls, furniture, yard, devices, residents |
+| `scripts/home.gd` | Carries out commands |
+| `scripts/` | One script per kind of thing; models are built in code, without asset files |
+| `shaders/` | Materials, sky and the look of the cameras |
+| `tests/` | Tests that run inside Godot |
+
+## Tests
+From `V6.0.0`, with `godot` on PATH (or `GODOT` set to it):
+
+```
+python -m unittest discover tests
+```
+
+One suite inside Godot, such as the doors:
+
+```
+godot --headless --fixed-fps 60 --path Resources/smart_home res://tests/run.tscn -- test_devices
+```
+
+The live tests draw real pictures. They need `pip install fastmcp websockets pillow`, and on a
+machine without a screen, `xvfb`.
