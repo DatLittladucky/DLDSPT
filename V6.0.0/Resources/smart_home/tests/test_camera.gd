@@ -72,6 +72,12 @@ func test_the_shutter_opens_when_it_is_dim_and_never_more_than_it_has_to() -> vo
 			equal(exposure, 1.0, "with enough light it stays as it was")
 
 
+func test_nothing_is_too_light_for_night_vision_and_too_dark_without_it() -> void:
+	var camera: Node3D = home.camera("porch")
+	var dimmest: float = camera.TOO_DARK * pow(camera.LONGEST_EXPOSURE, 0.4545)
+	check(dimmest > camera.DIM - 0.02, "at its longest exposure a gloomy wood is still dim: %.2f" % dimmest)
+
+
 func test_a_long_exposure_does_not_hide_that_it_is_dark() -> void:
 	var camera: Node3D = home.camera("porch")
 	for exposure: float in [0.5, 1.0, 3.0]:

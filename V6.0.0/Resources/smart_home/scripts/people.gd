@@ -87,7 +87,7 @@ static func _outfit(called: String, about: Dictionary, look: Dictionary) -> Dict
 		top: _cloth(cut if top == "tee" else top, look.shirt, look.get("under", Color("3a3d42")))}
 	on.eyes.set_shader_parameter("pale", 0.0)
 	if shoes == "leather":  # it's rather orange as it comes
-		on.leather.set_shader_parameter("dye", Vector3(0.42, 0.36, 0.3))
+		on.leather.set_shader_parameter("dye", Vector3(0.2, 0.18, 0.165))
 		on.leather.set_shader_parameter("pale", 0.16)
 	if top == "tee":
 		on["arms"] = on.skin

@@ -12,7 +12,7 @@ const WATER := preload("res://shaders/creek.gdshader")
 const FAR := preload("res://shaders/far_trees.gdshader")
 ## Settings of each solid surface. `bumps` says whether there is a picture of its bumps too.
 const SOLIDS := {
-	"bark_oak": {"mossy": 1.0, "bumps": true}, "bark_beech": {"mossy": 0.75, "bumps": true}, "bark_rough": {"mossy": 0.85, "bumps": true}, "bark_birch": {"mossy": 0.4},
+	"bark_oak": {"mossy": 1.0, "bumps": true}, "bark_beech": {"mossy": 0.75, "bumps": true}, "bark_rough": {"mossy": 0.85, "bumps": true}, "bark_birch": {"mossy": 0.62, "tint": Vector3(0.76, 0.75, 0.7)},
 	"rock": {"mossy": 0.95, "bumps": true}, "stone": {"mossy": 0.6, "bumps": true, "rough": 0.7}, "stump_1": {"mossy": 0.9, "bumps": true}, "stump_2": {"mossy": 0.9, "bumps": true},
 	"log_1": {"mossy": 0.8, "bumps": true}, "log_2": {"mossy": 1.0, "bumps": true}, "branch": {"mossy": 0.5}, "hearth": {"bumps": true},
 	"timber": {"mossy": 0.55}, "board": {"rough": 0.5, "tint": Vector3(0.6, 0.6, 0.6)}, "tent": {"rough": 0.75}, "rope": {"picture": "timber", "tint": Vector3(1.6, 0.8, 0.3)},

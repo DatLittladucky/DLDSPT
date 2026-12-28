@@ -223,8 +223,21 @@ func obstacles() -> Array:
 	return []
 
 
+## What somebody looks like who doesn't look like anyone here. What they wear can be given.
+func stranger(wears := {}) -> Dictionary:
+	var here := living().filter(func(being: Node) -> bool: return being.is_person()).map(func(being: Node) -> String: return being.who())
+	var looks := {}
+	for attempt in 60:
+		looks = Living.random_looks("person").merged(wears, true)
+		if not People.who(looks.merged(looks.get("extras", {}))) in here:
+			break
+	return looks
+
+
 ## Let somebody in: a person, a dog or a cat. `looks` can set any of their colours.
-func welcome(kind: String, title: String, at: Vector3, looks := Living.random_looks(kind)) -> Node3D:
+func welcome(kind: String, title: String, at: Vector3, looks := {}) -> Node3D:
+	if looks.is_empty():
+		looks = stranger() if kind == "person" else Living.random_looks(kind)
 	var being := Living.new()
 	being.kind = kind
 	being.title = title

@@ -22,7 +22,7 @@ const GLARE := 0.04
 const WHITE := 216
 const DARKEST_EXPOSURE := 0.1
 ## How much longer the shutter can stay open than on an ordinary day, and the mean brightness below which it does.
-const LONGEST_EXPOSURE := 4.5
+const LONGEST_EXPOSURE := 8.0
 const DIM := 0.36
 ## The same when it lights the scene itself.
 const LONGEST_AT_NIGHT := 4.5

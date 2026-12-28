@@ -7,13 +7,14 @@ const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const Person := preload("res://scripts/person.gd")
 const Pet := preload("res://scripts/pet.gd")
+const People := preload("res://scripts/people.gd")
 const Navigation := preload("res://scripts/navigation.gd")
 const HUNGER_PER_SECOND := 1.0 / 40.0
 const MOST_DIRT := 60
 
 ## Colours for guests nobody described.
 const SKINS := ["f1cfb5", "dba783", "b57a55", "8a5639", "5f3b27"]
-const HAIRS := ["1e1712", "4a3020", "8c5a2e", "c9a25a", "8f8f8f", "7a2f1b"]
+const HAIRS := ["1e1712", "8f8f8f", "4a3020", "8c5a2e", "c9a25a", "7a2f1b"]
 const SHIRTS := ["a8443d", "3d6ea8", "4b8a5c", "c79a3a", "7b5a96", "d6d2c6", "2f3a48"]
 const TROUSERS := ["2b3345", "4b4238", "5d6470", "1f2024", "6a5a44"]
 const FURS := {"dog": ["b5803f", "3b2b20", "d9c39a", "8a8178"], "cat": ["6d7078", "c98a4a", "2a2a2e", "e6dfd2"]}
@@ -74,8 +75,7 @@ func _ready() -> void:
 	_body = Person.new() if is_person() else Pet.new()
 	add_child(_body)
 	if is_person():
-		_body.build_person({"skin": skin, "hair": hair, "long_hair": long_hair, "long_sleeves": long_sleeves, "beard": beard,
-			"shirt": shirt, "trousers": trousers}.merged(extras))
+		_body.build_person(_looks())
 	else:
 		_body.build_pet(kind == "cat", fur)
 	var tall := 1.75 if is_person() else (0.35 if kind == "cat" else 0.6)
@@ -89,11 +89,23 @@ func _ready() -> void:
 		_live()
 
 
+func _looks() -> Dictionary:
+	return {"skin": skin, "hair": hair, "long_hair": long_hair, "long_sleeves": long_sleeves, "beard": beard,
+		"shirt": shirt, "trousers": trousers}.merged(extras)
+
+
+## Which of all the people they are.
+func who() -> String:
+	return People.who(_looks())
+
+
 static func random_looks(kind: String) -> Dictionary:
 	if kind != "person":
 		return {"fur": Color(FURS[kind].pick_random())}
 	var long := randf() < 0.5
-	return {"skin": Color(SKINS.pick_random()), "hair": Color(HAIRS.pick_random()), "long_hair": long, "beard": not long and randf() < 0.4,
+	var skin := randi() % SKINS.size()
+	var hair: String = HAIRS.pick_random() if skin < 2 else HAIRS[0 if randf() < 0.8 else 1]  # dark skin goes with black hair, or grey
+	return {"skin": Color(SKINS[skin]), "hair": Color(hair), "long_hair": long, "beard": not long and randf() < 0.4,
 		"long_sleeves": randf() < 0.6, "shirt": Color(SHIRTS.pick_random()), "trousers": Color(TROUSERS.pick_random())}
 
 

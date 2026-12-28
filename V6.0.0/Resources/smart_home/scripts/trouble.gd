@@ -5,7 +5,6 @@ extends Node3D
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
 const Navigation := preload("res://scripts/navigation.gd")
-const Living := preload("res://scripts/living.gd")
 ## What can happen, and what to call it on a button.
 const KINDS := {
 	"delivery": "Delivery",
@@ -104,7 +103,7 @@ func start(kind: String) -> void:
 # ---------- visitors ----------
 ## Their clothes are given, their face is anybody's.
 func _visitor(title: String, from: Vector3, wears: Dictionary) -> Node3D:
-	var visitor: Node3D = home.welcome("person", title, from, Living.random_looks("person").merged(wears, true))
+	var visitor: Node3D = home.welcome("person", title, from, home.stranger(wears))
 	visitor.obedient = true
 	return visitor
 

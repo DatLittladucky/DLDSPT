@@ -71,7 +71,7 @@ void fragment() {
 	vec3 color = ground.rgb * (1.0 - 0.3 * damp);
 	rough = mix(rough, rough * 0.6, damp);
 	color = as_lit(color, 0.36 - 0.16 * there.g - 0.12 * there.a, CAMERA_VISIBLE_LAYERS);
-	color = mix(color, color * 0.45, puddle);
+	color = mix(color, color * 0.6, puddle);
 	rough = mix(rough, 0.04, puddle);
 	slope *= 1.0 - puddle;
 	float white = snow * smoothstep(1.15, 0.6, 1.6 - snow - ground.a * 0.4) * (1.0 - 0.6 * there.a);
@@ -84,5 +84,5 @@ void fragment() {
 	SPECULAR = 0.3;
 	// Water in the hollows of the trail has the sky in it.
 	float glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	EMISSION = sky_light * puddle * (0.05 + 0.6 * glance) * (1.0 - white);
+	EMISSION = sky_light * puddle * (0.13 + 0.6 * glance) * (1.0 - white);
 }

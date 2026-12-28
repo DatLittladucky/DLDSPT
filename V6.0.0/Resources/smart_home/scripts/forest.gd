@@ -36,6 +36,7 @@ const BENCH := Vector3(-14.2, 0, 17.6)
 const TENT := Vector3(-4.7, 0, -0.6)
 ## Coats and hats for a cold day out.
 const COATS := ["7d2f2a", "2f4a63", "3c5a3a", "b5762c", "4a4a50", "5b3a5e", "1f2a3a", "a03a34"]
+const JUMPERS := ["8c8f94", "2b2e35", "5a3b2e", "6d7357", "b8ab8e", "394a63"]
 const HATS := ["2a2d33", "6b2a2a", "3a4a5e", "8a7a5a", "44503a"]
 const PACKS := ["2f3338", "3d4a34", "7a2a26", "27405a"]
 const HIKING := 1.3
@@ -134,9 +135,9 @@ func _get_home_status(args: Dictionary) -> Dictionary:
 
 # ---------- who is about ----------
 ## Whoever turns up walks the trail. Anything added with the panel does too.
-func welcome(kind: String, title: String, at: Vector3, looks := Living.random_looks(kind)) -> Node3D:
+func welcome(kind: String, title: String, at: Vector3, looks := {}) -> Node3D:
 	if kind == "person" and not looks.has("extras"):
-		looks = for_the_cold(looks)
+		looks = stranger(looks.merged(for_the_cold(outdoors.weather in ["rain", "storm", "snow"]), true))
 	var being := super(kind, title, at, looks)
 	being.obedient = true
 	if being.is_person():
@@ -173,16 +174,19 @@ func drop_torch(being: Node3D) -> void:
 		torch.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(at.x, woods.height(at) + 0.07, at.z))
 
 
-## The same person, dressed for a winter's walk.
-static func for_the_cold(looks: Dictionary) -> Dictionary:
-	var on := {"top": "jacket", "under": Color(Living.SHIRTS.pick_random()), "shoes": "leather"}
-	if randf() < 0.55:
+## What to wear for a winter's walk. Most have their coat closed, and in the rain their hood up.
+static func for_the_cold(wet := false) -> Dictionary:
+	var coat := Color(COATS.pick_random())
+	var on := {"top": "jacket", "under": coat.darkened(0.12) if randf() < 0.75 else Color(JUMPERS.pick_random()), "shoes": "leather"}
+	if wet and randf() < 0.75:
+		on.hood = coat
+	elif randf() < 0.55:
 		on.beanie = Color(HATS.pick_random())
 	if randf() < 0.6:
 		on.pack = Color(PACKS.pick_random())
 	if randf() < 0.4:
 		on.gloves = Color("1d1e21")
-	return looks.merged({"shirt": Color(COATS.pick_random()), "extras": on}, true)
+	return {"shirt": coat, "extras": on}
 
 
 ## All the way from outside, round the trail one way or the other, and out again.

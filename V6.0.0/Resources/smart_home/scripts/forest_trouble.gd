@@ -1,7 +1,6 @@
 extends Node3D
 ## What can go wrong in the woods, and who comes to help.
 
-const Living := preload("res://scripts/living.gd")
 const Navigation := preload("res://scripts/navigation.gd")
 const Town := preload("res://scripts/trouble.gd")
 const Creature := preload("res://scripts/creature.gd")
@@ -45,7 +44,7 @@ func _attend(service: String) -> void:
 	var looks: Dictionary = Town.SERVICES[service]
 	var crew: Array[Node3D] = []
 	for i in 2:
-		var helper: Node3D = home.welcome("person", looks.who, home.woods.access[BEHIND * (1 - i)], Living.random_looks("person").merged(looks.wears, true))
+		var helper: Node3D = home.welcome("person", looks.who, home.woods.access[BEHIND * (1 - i)], home.stranger(looks.wears))
 		helper.set_meta("crew", true)
 		helper.pace = HURRY
 		crew.append(helper)

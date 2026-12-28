@@ -64,7 +64,7 @@ func test_the_land_goes_up_and_down() -> void:
 
 func test_people_walk_on_the_ground() -> void:
 	home.outdoors.set_hour(12.0)
-	var hiker: Node3D = home.new_hiker(12)
+	var hiker: Node3D = home.new_hiker(home.woods.trail.size() / 2)  # far from the way out, whichever way they go
 	var low := INF
 	var high := -INF
 	var off := 0.0
@@ -266,3 +266,21 @@ func test_a_camera_that_zooms_in_sees_far_trees_in_detail() -> void:
 	check(tree.visibility_range_end > wide * 2.0, "zoomed in, detail still ends at %.0f m" % tree.visibility_range_end)
 	camera._everything_sharp(false)
 	equal(tree.visibility_range_end, usual, "in your window afterwards")
+
+
+func test_hikers_dress_for_the_weather() -> void:
+	seed(8)
+	for wet: bool in [false, true]:
+		var closed := 0
+		var hoods := 0
+		for i in 60:
+			var looks: Dictionary = home.for_the_cold(wet)
+			var on: Dictionary = looks.extras
+			var gap: Color = on.under - looks.shirt
+			closed += int(maxf(absf(gap.r), maxf(absf(gap.g), absf(gap.b))) < 0.12)
+			if on.has("hood"):
+				hoods += 1
+				check(on.hood.is_equal_approx(looks.shirt), "the hood isn't part of the coat")
+				check(not on.has("beanie"), "a hat over a hood")
+		check(closed > 30 and closed < 58, "%d of 60 have closed their coat" % closed)
+		check(hoods > 30 if wet else hoods == 0, "%d of 60 have their hood up when it's %s" % [hoods, "raining" if wet else "dry"])

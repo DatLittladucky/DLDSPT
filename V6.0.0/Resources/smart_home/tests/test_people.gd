@@ -138,3 +138,30 @@ func test_somebody_who_fell_has_every_limb_on_the_ground() -> void:
 				var at: Vector3 = person._body.where("%s_%s" % [joint, side])
 				check(at.y > 0.0 and at.y < highest[joint], "%s fallen %s, their %s %s is %.2f m up" % [model, "on their front" if fall else "on their back", side, joint, at.y])
 		person.free()
+
+
+func test_hair_goes_with_the_skin() -> void:
+	const Living := preload("res://scripts/living.gd")
+	seed(3)
+	var seen := {}
+	for i in 300:
+		var looks := Living.random_looks("person")
+		seen[looks.hair.to_html(false)] = true
+		if looks.skin.get_luminance() < 0.4:
+			check(looks.hair.get_luminance() < 0.12 or looks.hair.s < 0.05, "%s hair with %s skin" % [looks.hair.to_html(false), looks.skin.to_html(false)])
+	equal(seen.size(), Living.HAIRS.size(), "colours of hair")
+
+
+func test_no_two_people_look_alike() -> void:
+	const Town := preload("res://scripts/trouble.gd")
+	for round_ in 6:
+		seed(round_)
+		var here: Array[Node3D] = []
+		var faces := []
+		for i in 7:
+			var looks: Dictionary = {} if i % 2 else home.stranger(Town.SERVICES.ambulance.wears)
+			here.append(home.welcome("person", "Guest", Vector3(-4, 0, i), looks))
+			here[-1].obedient = true
+			check(not here[-1].who() in faces, "there are two of %s" % here[-1].who())
+			faces.append(here[-1].who())
+		here.map(func(somebody: Node3D) -> void: somebody.free())
