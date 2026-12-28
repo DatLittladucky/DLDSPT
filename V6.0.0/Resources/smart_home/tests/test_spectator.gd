@@ -196,6 +196,18 @@ func test_delete_removes_guests_and_clutter_but_not_the_house() -> void:
 	check(home.furniture("Couch") != null, "the couch stays")
 
 
+func test_people_on_duty_can_not_be_deleted() -> void:
+	var helper: Node3D = home.trouble.visitor_for("fire")
+	helper.put_down(Vector3(3, 0, 8))
+	spectator.go_to(Vector3(3, 5, 9.5), Vector3(3, 0.9, 8))
+	await _mouse_to(Vector3(3, 0.9, 8))
+	equal(spectator.hand.target, helper, "under the pointer")
+	check(not "Delete" in spectator.hand.hint(), "it says you can: %s" % spectator.hand.hint())
+	await _press(KEY_DELETE)
+	await seconds(0.1)
+	check(is_instance_valid(helper), "who is going to put the fire out now?")
+
+
 # ---------- flying and walking ----------
 func test_flying_around_goes_unnoticed() -> void:
 	spectator.go_to(Vector3(4, 1.6, 9), Vector3(4, 1.4, 5))

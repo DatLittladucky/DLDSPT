@@ -23,6 +23,8 @@ const WHITE := 216
 const DARKEST_EXPOSURE := 0.1
 ## How much longer the shutter can stay open than on an ordinary day, and the mean brightness below which it does.
 const LONGEST_EXPOSURE := 8.0
+## The same where it's really too dark for it, and somebody has turned its night vision off.
+const LONGEST_IN_THE_DARK := 4.0
 const DIM := 0.36
 ## The same when it lights the scene itself.
 const LONGEST_AT_NIGHT := 4.5
@@ -215,14 +217,18 @@ func _smear(night: bool, moving: Array) -> Image:
 	var images: Array[Image] = []
 	var exposure := _exposure
 	for back: float in SHUTTER:
-		for being: Node3D in moving:
-			if is_instance_valid(being):
-				being._body.position.z = being._body.walking * back
+		_put_back(moving, back)
 		images.append(await _expose(night, exposure))
-	for being: Node3D in moving:
-		if is_instance_valid(being):
-			being._body.position.z = 0.0
+	_put_back(moving, 0.0)
 	return blend(images)
+
+
+## Move everybody to where they were this many seconds ago. Some may be gone by now, and a loop over them can't say
+## that they are bodies, because Godot stops at the first one that no longer exists.
+func _put_back(moving: Array, seconds: float) -> void:
+	for being in moving:
+		if is_instance_valid(being):
+			being._body.position.z = being._body.walking * seconds
 
 
 ## Take a picture. Returns {image, night_vision, moving}, or {error}. `mode` overrides the night vision setting.
@@ -257,7 +263,8 @@ func snapshot(mode: String) -> Dictionary:
 static func next_exposure(mean: float, highlights: int, exposure: float, night := false) -> float:
 	var enough := exposure * pow((DIM_AT_NIGHT if night else DIM) / maxf(mean, 0.01), 2.2)
 	var too_much := exposure * (0.6 if highlights > WHITE + 8 else pow((WHITE - 2.0) / maxf(highlights, 1.0), 2.2))
-	return clampf(minf(maxf(1.0, enough), too_much), DARKEST_EXPOSURE, LONGEST_AT_NIGHT if night else LONGEST_EXPOSURE)
+	var longest := LONGEST_AT_NIGHT if night else (LONGEST_IN_THE_DARK if is_too_dark(mean, exposure) else LONGEST_EXPOSURE)
+	return clampf(minf(maxf(1.0, enough), too_much), DARKEST_EXPOSURE, longest)
 
 
 ## Whether it's so dark that only night vision helps, whatever the exposure has made of it.

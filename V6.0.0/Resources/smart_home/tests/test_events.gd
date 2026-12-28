@@ -128,19 +128,22 @@ func test_courier_rings_then_checks_their_phone() -> void:
 
 
 func test_people_bend_forwards_to_look_at_things() -> void:
-	var person: Node3D = home.welcome("person", "Reader", Vector3(3, 0, 8.5))
-	person.obedient = true
-	for pose: String in ["phone", "busy", "stand"]:
-		person.pose = pose
-		await seconds(1.5)
-		var face: Vector3 = -person._body._joints.head.global_basis.z
-		var ahead: Vector3 = -person.global_basis.z
-		check(face.y < (-0.25 if pose != "stand" else 0.05), "%s: looking %.2f up" % [pose, face.y])
-		var lean: Vector3 = person._body._joints.trunk.global_basis.y
-		check(lean.dot(ahead) > 0.01, "%s: leaning %.2f forward" % [pose, lean.dot(ahead)])
-		if pose == "phone":
-			var seen: Vector3 = person.to_local(person._body.phone.global_position)
-			check(seen.y > 0.9 and seen.y < 1.4 and seen.z < -0.15, "phone held at %s" % seen)
+	const People := preload("res://scripts/people.gd")
+	for model: String in People.MEN.keys() + People.WOMEN.keys():
+		var person: Node3D = home.welcome("person", "Reader", Vector3(3, 0, 8.5), {"extras": {"model": model}})
+		person.obedient = true
+		for pose: String in ["phone", "busy", "stand"]:
+			person.pose = pose
+			await seconds(1.5)
+			var head: Node3D = person._body._joints.head
+			check(-head.global_basis.z.y < (-0.25 if pose != "stand" else 0.05), "%s, %s: looking %.2f up" % [model, pose, -head.global_basis.z.y])
+			var lean: float = person._body._joints.trunk.global_basis.y.dot(-person.global_basis.z)
+			check(lean > 0.01, "%s, %s: leaning %.2f forward" % [model, pose, lean])
+			if pose == "phone":
+				var seen: Vector3 = person.to_local(person._body.phone.global_position)
+				var chin: float = person.to_local(head.global_position).y
+				check(seen.y > chin * 0.6 and seen.y < chin * 0.9 and seen.z < -0.15, "%s: phone held at %s, chin at %.2f" % [model, seen, chin])
+		person.free()
 
 
 func test_calling_999_brings_them_to_the_door() -> void:
@@ -182,6 +185,23 @@ func test_paramedic_comes_in_to_see_somebody() -> void:
 	home.welcome("person", "Alex", home.navigation.somewhere(home.room("living_room"), 0))
 	await ask("call_999", {"service": "ambulance", "reason": "someone fell"})
 	await until(func() -> bool: return times_heard("emergency_help", {"service": "ambulance", "outcome": "patient_seen"}) == 1, 250, "the paramedic")
+
+
+func test_a_patient_who_is_gone_does_not_hold_up_the_paramedic() -> void:
+	var patient: Node3D = home.welcome("person", "Alex", home.navigation.somewhere(home.room("office"), 0))
+	home.trouble.send_help("ambulance")
+	await until(func() -> bool: return home.living().any(func(b: Node3D) -> bool: return b.title == "Paramedic" and home.room_at(b.global_position) not in ["", "porch"]), 150, "the paramedic coming in")
+	patient.free()
+	await until(func() -> bool: return not home.has_node("Responder_ambulance"), 150, "the ambulance leaving again")
+
+
+func test_a_courier_copes_when_the_parcel_is_gone() -> void:
+	home.trouble.start("delivery")
+	await seconds(1.0)
+	var courier: Node3D = home.living()[-1]
+	courier._load.free()
+	await until(func() -> bool: return times_heard("doorbell") == 1, 90, "the doorbell")
+	check(not courier._body.carrying, "they still hold their arms as if they had it")
 
 
 func test_whoever_comes_is_dressed_for_it() -> void:

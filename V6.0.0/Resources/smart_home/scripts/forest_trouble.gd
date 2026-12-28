@@ -170,9 +170,9 @@ func _help_from_ambulance(crew: Array[Node3D]) -> String:
 	_bearing(crew, false)
 	var outcome := "nobody_found"
 	if patient and is_instance_valid(patient):
+		patient.set_meta("crew", true)  # from now on they belong together
 		await _see_to(patient, place, by_the_feet, by_the_head)
 		patient.remove_meta("down")
-		patient.set_meta("crew", true)
 		await stretcher.take(patient)
 		outcome = "casualty_taken_to_hospital"
 	else:
@@ -215,7 +215,8 @@ func _help_from_police(crew: Array[Node3D]) -> String:
 	await _one_behind_the_other(crew[0], crew[1], way.slice(0, -3))
 	if is_instance_valid(body) and body.has_meta("down"):
 		await crew[0].walk_to(body.global_position + (crew[0].global_position - body.global_position).normalized() * 1.5)
-		crew[0].face(body.global_position)
+		if is_instance_valid(body):
+			crew[0].face(body.global_position)
 		crew[0].pose = "kneel"
 		crew[1].pose = "phone"
 		await crew[0].stay(12.0)

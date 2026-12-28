@@ -65,9 +65,10 @@ func test_the_shutter_opens_when_it_is_dim_and_never_more_than_it_has_to() -> vo
 		var seen := _seen(scene[0], scene[1], exposure)
 		var again: float = camera.next_exposure(seen[0], seen[1], exposure)
 		check(absf(again / exposure - 1.0) < 0.05, "%s: it can't make up its mind, %.2f then %.2f" % [scene[2], exposure, again])
-		check(exposure <= camera.LONGEST_EXPOSURE, "%s: %.2f is longer than it can stay open" % [scene[2], exposure])
+		var longest: float = camera.LONGEST_IN_THE_DARK if camera.is_too_dark(seen[0], exposure) else camera.LONGEST_EXPOSURE
+		check(exposure <= longest, "%s: %.2f is longer than it can stay open" % [scene[2], exposure])
 		check(seen[1] <= camera.WHITE + 2, "%s: the bright parts are plain white" % scene[2])
-		check(seen[0] > camera.DIM - 0.03 or exposure > camera.LONGEST_EXPOSURE * 0.95 or seen[1] > camera.WHITE - 8, "%s: still dim at %.2f, mean %.2f" % [scene[2], exposure, seen[0]])
+		check(seen[0] > camera.DIM - 0.03 or exposure > longest * 0.95 or seen[1] > camera.WHITE - 8, "%s: still dim at %.2f, mean %.2f" % [scene[2], exposure, seen[0]])
 		if scene[2] == "an ordinary day":
 			equal(exposure, 1.0, "with enough light it stays as it was")
 
@@ -76,6 +77,15 @@ func test_nothing_is_too_light_for_night_vision_and_too_dark_without_it() -> voi
 	var camera: Node3D = home.camera("porch")
 	var dimmest: float = camera.TOO_DARK * pow(camera.LONGEST_EXPOSURE, 0.4545)
 	check(dimmest > camera.DIM - 0.02, "at its longest exposure a gloomy wood is still dim: %.2f" % dimmest)
+
+
+func test_without_night_vision_the_dark_stays_dark() -> void:
+	var camera: Node3D = home.camera("porch")
+	var exposure := 1.0
+	for picture in 6:
+		var seen := _seen(0.006, 0.03, exposure)
+		exposure = camera.next_exposure(seen[0], seen[1], exposure)
+	check(exposure <= 4.5, "it can see in the dark at %.1f" % exposure)
 
 
 func test_a_long_exposure_does_not_hide_that_it_is_dark() -> void:
@@ -119,3 +129,34 @@ func test_how_bright_your_window_is_does_not_change_the_pictures() -> void:
 		var used: Environment = camera._eye.environment if camera._eye.environment else world
 		equal(used.tonemap_exposure, exposure, "exposure")
 	world.tonemap_exposure = was
+
+
+## A camera that needs no screen, and where somebody disappears as soon as it has seen them move.
+class Quick extends "res://scripts/security_camera.gd":
+	var leaving: Node3D
+	var _seen := false
+
+	func movers() -> Array:
+		_seen = leaving != null
+		return [leaving] if leaving else []
+
+	func _expose(_night: bool, _exposure: float) -> Image:
+		await get_tree().process_frame
+		if _seen and leaving:
+			leaving.free()
+			leaving = null
+		return Image.create_empty(16, 9, false, Image.FORMAT_RGB8)
+
+
+func test_somebody_leaving_during_a_picture_does_not_break_the_camera() -> void:
+	var camera := Quick.new()
+	camera.id = "quick"
+	home.add_child(camera)
+	camera.leaving = home.welcome("person", "Guest", Vector3(-4, 0, 4))
+	var taken := []
+	var take := func() -> void: taken.append(await camera.snapshot("off"))
+	take.call()
+	await until(func() -> bool: return taken.size() == 1, 3.0, "a picture of somebody on their way out")
+	check(camera.leaving == null, "nobody left")
+	check(taken[0].get("image") is Image, "there was nothing on it: %s" % taken[0])
+	camera.free()

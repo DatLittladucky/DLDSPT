@@ -211,7 +211,9 @@ func send_help(service: String) -> bool:
 
 ## Somebody from a service, dressed for work, still out on the street.
 func visitor_for(service: String) -> Node3D:
-	return _visitor(SERVICES[service].who, STREET, SERVICES[service].wears)
+	var helper := _visitor(SERVICES[service].who, STREET, SERVICES[service].wears)
+	helper.set_meta("crew", true)
+	return helper
 
 
 func _attend(service: String, vehicle: Node3D) -> void:
@@ -283,7 +285,7 @@ func _help_from_police(helper: Node3D) -> String:
 
 func _help_from_ambulance(helper: Node3D) -> String:
 	var patient := _somebody(func(b: Node) -> bool: return b.is_person() and not b.obedient)
-	if patient == null or not await helper.walk_to(_beside(patient.global_position)):
+	if patient == null or not await helper.walk_to(_beside(patient.global_position)) or not is_instance_valid(patient):
 		return ""
 	helper.face(patient.global_position)
 	helper.pose = "busy"

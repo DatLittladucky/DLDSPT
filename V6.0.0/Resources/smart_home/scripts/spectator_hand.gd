@@ -80,7 +80,7 @@ func hint() -> String:
 		ways.append("click to " + thing.touch_does())
 	if is_movable(thing):
 		ways.append("drag to move")
-	if thing.is_in_group("living") or thing.is_in_group("loose"):
+	if is_removable(thing):
 		ways.append("Delete to remove")
 	return title + (": " + ", ".join(ways) if ways else "")
 
@@ -109,9 +109,14 @@ func release() -> void:
 
 ## Take a guest, a pet or a small thing out of the house.
 func remove() -> void:
-	if held == null and is_instance_valid(target) and (target.is_in_group("living") or target.is_in_group("loose")):
+	if held == null and is_instance_valid(target) and is_removable(target):
 		target.queue_free()
 		target = null
+
+
+## Whoever came because of a 999 call stays until they are done.
+func is_removable(thing: Node3D) -> bool:
+	return (thing.is_in_group("living") or thing.is_in_group("loose")) and not thing.has_meta("crew")
 
 
 func is_movable(thing: Node3D) -> bool:

@@ -189,6 +189,10 @@ func test_an_ambulance_comes_for_whoever_was_attacked() -> void:
 	var who := hiker.get_instance_id()
 	var kneeling := func() -> bool: return home.living().any(func(b: Node3D) -> bool: return b.title == "Paramedic" and b.pose == "kneel" and b.global_position.distance_to(where) < 1.6)
 	await until(kneeling, 150, "a paramedic beside them")
+	var hand: Node = home.get_node("Spectator").hand
+	hand.target = hiker
+	hand.remove()
+	check(not hiker.is_queued_for_deletion(), "you can take them away from under the paramedic's hands")
 	await until(func() -> bool: return times_heard("emergency_help", {"service": "ambulance", "outcome": "casualty_taken_to_hospital"}) == 1, 120, "word from the ambulance")
 	await until(func() -> bool: return not is_instance_id_valid(who), 150, "them being taken away")
 	await _call("ambulance")  # and another one can come

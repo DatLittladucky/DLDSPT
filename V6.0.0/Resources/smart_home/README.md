@@ -13,7 +13,7 @@ Open it from the DLDSPT V6 menu, or open this folder in Godot 4.5 or newer and p
 | Walk around | F |
 | Use something | Click it |
 | Move furniture and things | Drag; the wheel turns what you hold |
-| Remove a person, pet or thing | Point at it and press Delete |
+| Remove a person, pet or thing | Point at it and press Delete (a 999 crew stays until its job is done) |
 | Hide the panels | Tab |
 
 The panels set the time and speed, pick the weather (**Local weather** goes back to what Manchester

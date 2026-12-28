@@ -310,9 +310,10 @@ func carry(thing: RigidBody3D) -> void:
 
 ## Put it on the floor beside them.
 func let_go() -> void:
-	_load.reparent(home)
-	_load.global_position = to_global(Vector3(0.5, 0.14, 0))
-	_load.freeze = false
+	if is_instance_valid(_load):
+		_load.reparent(home)
+		_load.global_position = to_global(Vector3(0.5, 0.14, 0))
+		_load.freeze = false
 	_load = null
 	_body.carrying = false
 
