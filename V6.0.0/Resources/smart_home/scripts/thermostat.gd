@@ -10,7 +10,7 @@ const LOWEST := 50.0
 const HIGHEST := 85.0
 
 @export_range(50, 85) var target := 69.0
-@export_enum("heat", "cool", "auto", "off") var mode := "heat"
+@export_enum("heat", "cool", "auto", "off") var mode := "auto"
 
 var home: Node3D
 ## What the equipment is doing: heating, cooling or idle.

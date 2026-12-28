@@ -343,7 +343,9 @@ func _get_home_status(args: Dictionary) -> Dictionary:
 		return _refuse(wrong)
 	var status := {"time": time_text(), "mains_power": mains}
 	if outdoors:
-		status.outdoors = {"weather": outdoors.weather, "temperature_f": roundf(outdoors.temperature())}
+		status.location = outdoors.Jacksonville.NAME
+		var sun: Array = outdoors.sunrise_and_sunset()
+		status.outdoors = {"weather": outdoors.weather, "temperature_f": roundf(outdoors.temperature()), "sunrise": sun[0], "sunset": sun[1]}
 	if thermostat():
 		status.thermostat = thermostat().status()
 	for kind: String in ["lights", "doors", "cameras", "feeders", "roombas", "motion_sensors", "smoke_alarms"]:

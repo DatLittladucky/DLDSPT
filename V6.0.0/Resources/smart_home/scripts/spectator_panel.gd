@@ -179,6 +179,7 @@ func _build_controls(column: VBoxContainer) -> void:
 	for weather: String in home.outdoors.WEATHERS:
 		weathers[weather] = weather.capitalize()
 	_weather = _buttons(column, 3, weathers, func(weather: String) -> void: home.outdoors.set_weather(weather))
+	_buttons(column, 1, {"local": "Local weather"}, func(_which: String) -> void: home.outdoors.leave_weather_alone())
 	_heading(column, "Add")
 	_buttons(column, 3, {"person": "Person", "dog": "Dog", "cat": "Cat"}, _add_guest)
 	_buttons(column, 4, {"ball": "Ball", "bone": "Bone", "sock": "Sock", "parcel": "Parcel"}, _add_thing)

@@ -239,6 +239,10 @@ func test_your_body_is_for_the_cameras_only() -> void:
 func test_weather_time_and_speed() -> void:
 	_push("Snow")
 	equal(home.outdoors.weather, "snow", "weather")
+	_push("Local weather")
+	home.outdoors.wait_for_change(0.0)
+	await seconds(0.2)
+	check(home.outdoors.weather != "snow", "back to local weather")
 	spectator.panel.set_time(6.5)
 	check(absf(home.outdoors.hour() - 6.5) < 0.01, "time is %s" % home.outdoors.hour())
 	_push("20×")

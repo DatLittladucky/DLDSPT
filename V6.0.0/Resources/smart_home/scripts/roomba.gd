@@ -353,8 +353,12 @@ func _pick_up() -> void:
 			_caught = thing
 			_give_up("stuck", "Something is caught in its brush.", "roomba_stuck")
 			return
+	var still_dirty := {}  # cells it may not cross off yet
 	for litter in get_tree().get_nodes_in_group("dirt"):
-		if litter.is_queued_for_deletion() or Vector2(litter.global_position.x - at.x, litter.global_position.z - at.z).length() > REACH:
+		if litter.is_queued_for_deletion():
+			continue
+		if Vector2(litter.global_position.x - at.x, litter.global_position.z - at.z).length() > REACH:
+			still_dirty[home.navigation.cell_of(litter.global_position)] = true
 			continue
 		if bin >= 100.0:
 			_forget_job()
@@ -369,5 +373,5 @@ func _pick_up() -> void:
 		for y in range(-1, 2):
 			var cell := here + Vector2i(x, y)
 			var there: Vector3 = home.navigation.point_of(cell)
-			if Vector2(there.x - at.x, there.z - at.z).length() < REACH:
+			if not still_dirty.has(cell) and Vector2(there.x - at.x, there.z - at.z).length() < REACH:
 				_todo.erase(cell)

@@ -4,6 +4,7 @@ extends Node3D
 
 const Shapes := preload("res://scripts/shapes.gd")
 const Layers := preload("res://scripts/layers.gd")
+const Jacksonville := preload("res://scripts/jacksonville.gd")
 const GROUND := preload("res://shaders/ground.gdshader")
 const GRASS := preload("res://shaders/grass.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
@@ -27,6 +28,10 @@ const DAY := 86400.0
 ## Local time in seconds, as if this time zone were UTC. Runs with the game clock.
 var now := 0.0
 
+## Somebody chose the weather, so it stays.
+var _picked := false
+var _until_change := randf_range(1200.0, 3600.0)
+
 var _sun: DirectionalLight3D
 var _world: Environment
 var _sky := ShaderMaterial.new()
@@ -42,10 +47,11 @@ var _until_repaint := 0.0
 
 
 func _ready() -> void:
-	now = Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())
+	var utc := Time.get_unix_time_from_system()
+	now = utc + Jacksonville.hours_from_utc(utc) * 3600.0
 	_build_ground()
 	_build_sky()
-	set_weather(weather)
+	_show_weather(weather)
 	_sunny = WEATHERS[weather].sun
 	_grey = WEATHERS[weather].grey
 	_repaint()
@@ -67,19 +73,51 @@ func time_text() -> String:
 
 ## 0 at night, 1 in full daylight.
 func daylight() -> float:
-	return smoothstep(-0.12, 0.25, _sun_height())
+	return smoothstep(-0.12, 0.25, sun().y)
 
 
-func _sun_height() -> float:
-	return sin((hour() - 6.0) / 24.0 * TAU)
+## The direction of the sun.
+func sun() -> Vector3:
+	return Jacksonville.sun(now)
+
+
+## Today's, as "HH:MM".
+func sunrise_and_sunset() -> Array:
+	return Jacksonville.sunrise_and_sunset(now).map(func(t: float) -> String: return Time.get_time_string_from_unix_time(int(t + 30.0)).left(5))
 
 
 func temperature() -> float:
-	var usual := 52.0 + 8.0 * cos((hour() - 15.0) / 24.0 * TAU) - float(WEATHERS[weather].colder)
+	var usual := Jacksonville.temperature(now) - float(WEATHERS[weather].colder)
 	return minf(usual, FREEZING - 2.0) if weather == "snow" else usual
 
 
+## Choose the weather, which then stays until leave_weather_alone().
 func set_weather(wanted: String) -> void:
+	_picked = true
+	_show_weather(wanted)
+
+
+## Go back to whatever the weather does around here.
+func leave_weather_alone() -> void:
+	_picked = false
+
+
+## Seconds until the local weather turns again.
+func wait_for_change(seconds: float) -> void:
+	_until_change = seconds
+
+
+func _change_weather() -> void:
+	var odds: Dictionary = Jacksonville.odds(now)
+	var pick := randf() * float(odds.values().reduce(func(a: float, b: float) -> float: return a + b))
+	for kind: String in odds:
+		pick -= odds[kind]
+		if pick <= 0.0:
+			_show_weather(kind)
+			break
+
+
+func _show_weather(wanted: String) -> void:
 	weather = wanted
 	for kind: String in ["rain", "storm", "snow"]:
 		if kind == weather and not _falling.has(kind):
@@ -243,6 +281,11 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	now += delta
+	_until_change -= delta
+	if _until_change <= 0.0:
+		_until_change = randf_range(1200.0, 3600.0)
+		if not _picked:
+			_change_weather()
 	var goal: Dictionary = WEATHERS[weather]
 	_sunny = move_toward(_sunny, goal.sun, delta * 0.3)
 	_grey = move_toward(_grey, goal.grey, delta * 0.3)
@@ -263,12 +306,12 @@ func _process(delta: float) -> void:
 func _repaint() -> void:
 	if _sun == null:
 		return
-	var height := _sun_height()
+	var toward := sun()
+	var height := toward.y
 	var day := daylight()
 	var golden := smoothstep(0.0, 0.12, day) * (1.0 - smoothstep(0.1, 0.45, height)) * (1.0 - _grey)
 	if height > -0.06:
-		var turn := (hour() - 6.0) / 24.0 * TAU
-		_sun.look_at_from_position(Vector3(cos(turn), maxf(height, 0.04), 0.45) * 50.0, Vector3.ZERO)
+		_sun.look_at_from_position(Vector3(toward.x, maxf(height, 0.04), toward.z) * 50.0, Vector3.ZERO)
 		_sun.light_color = Color("fff4e3").lerp(Color("ff9d52"), golden)
 		_sun.light_energy = 1.3 * smoothstep(-0.05, 0.2, height) * _sunny
 	else:
