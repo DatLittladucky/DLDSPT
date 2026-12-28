@@ -11,7 +11,7 @@
 
 ## Not doing
 - Real devices, or connections from other machines.
-- Passing the house off as real to people: the READMEs and your window say "simulated".
+- Passing the house off as real to people: the READMEs say "simulated". The window itself doesn't, so an AI that sees your screen can't read it off the title.
 
 ## Approaches
 1. **Godot 4 for the house, Python FastMCP for Claude, WebSocket between (picked).** Godot owns all

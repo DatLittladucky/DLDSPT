@@ -155,7 +155,7 @@ func _scroll(parent: Control, share: float) -> VBoxContainer:
 
 # ---------- meddling ----------
 func _build_controls(column: VBoxContainer) -> void:
-	_text(column, "Smart Home (simulated)", 16, PALE)
+	_text(column, "Home", 16, PALE)
 	var line := HBoxContainer.new()
 	column.add_child(line)
 	_dot = _circle(line, GREY)
