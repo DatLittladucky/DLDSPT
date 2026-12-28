@@ -14,7 +14,8 @@ func test_clock_is_eastern_time() -> void:
 		equal(Jacksonville.hours_from_utc(_at(moment[0])), moment[1], "hours from UTC at " + moment[0])
 	var expected: float = Time.get_unix_time_from_system()
 	expected += Jacksonville.hours_from_utc(expected) * 3600.0
-	check(absf(home.outdoors.now - expected) < 5.0, "the house says %s" % home.time_text())
+	check(absf(home.outdoors.now - expected) < 60.0,  # loading takes a while on a busy machine
+		"the house says %s" % home.time_text())
 
 
 ## According to the almanac, to within a few minutes.

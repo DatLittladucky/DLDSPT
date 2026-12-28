@@ -92,7 +92,7 @@ async def camera_snapshot(
                             Field(description="Infrared mode for this picture. Defaults to the camera's setting.")] = None,
 ) -> ToolResult:
     """Take a picture with a security camera and see it."""
-    return await ask("camera_snapshot", timeout=20, camera=camera, night_vision=night_vision)
+    return await ask("camera_snapshot", timeout=45, camera=camera, night_vision=night_vision)
 
 
 @mcp.tool(annotations=LOOK)

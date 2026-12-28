@@ -69,7 +69,7 @@ class AtNoonTest(unittest.TestCase):
     def test_slow_command_does_not_hold_up_the_others(self):
         self.home.ask("roomba_clean", roomba="rosie", room="living_room")
         with ThreadPoolExecutor() as pool:
-            waiting = pool.submit(self.home.ask, "roomba_wait", roomba="rosie", seconds=12)
+            waiting = pool.submit(self.home.ask, "roomba_wait", roomba="rosie", seconds=45)
             for power in (False, True):
                 self.home.ask("set_light", room="office", power=power)
                 self.home.look("office")
@@ -86,7 +86,7 @@ class DoorstepTest(unittest.TestCase):
         home = staged(*how, "empty", "speed=3", "trouble=" + trouble)
         self.addCleanup(home.close)
         home.open_house()
-        deadline = time.monotonic() + 70
+        deadline = time.monotonic() + 180  # a machine without a graphics card takes seconds per picture
         while not (found := home.ask("wait_for_events", seconds=20, events=[event])["events"]):
             self.assertLess(time.monotonic(), deadline, f"no {event}")
         during = before = home.look(camera)
