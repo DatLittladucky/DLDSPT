@@ -84,10 +84,11 @@ func _attend(service: String) -> void:
 		helper.pace = HURRY
 		crew.append(helper)
 	_report(service, await call("_help_from_" + service, crew))
-	if service != "ambulance":
+	if service == "ambulance":  # they left together, with the stretcher
+		for medic in crew:
+			medic.queue_free()
+	else:
 		await _at_once([_leave.bind(crew[0], 0.0), _leave.bind(crew[1], 2.0)])
-	for helper in crew:
-		helper.queue_free()
 	_out.erase(service)
 	if service == "ambulance" and _next() != null:
 		tell(service, _next())  # somebody was found just as they left
@@ -132,10 +133,15 @@ func _walk(who: Node3D, way: Array) -> void:
 	await who.walk_along(PackedVector3Array(way))
 
 
+## Back to the car, from wherever they are.
 func _leave(who: Node3D, after: float) -> void:
 	await who.stay(after)
-	var out: Array = home.woods.way_out(who.global_position)
-	await _walk(who, _between(who.global_position, out[0]) + out)
+	for attempt in 60:
+		var out: Array = home.woods.way_out(who.global_position)
+		if await who.walk_along(PackedVector3Array(_between(who.global_position, out[0]) + out)):
+			break
+		await who.stay(0.5)  # somebody has picked them up
+	who.queue_free()
 
 
 ## The first walks, and the second comes along behind it like a trailer, always as far away.
@@ -265,13 +271,14 @@ func _fetch(crew: Array[Node3D]) -> String:
 		await _at_once([_look_round.bind(crew[0], place.origin, 1.0), _look_round.bind(crew[1], place.origin, -1.0)])
 		patient = _next()
 		if patient:
+			patient.set_meta("crew", true)  # from now on they belong together
 			await _lift(stretcher, ends, place)
 			crew.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(patient.global_position) < b.global_position.distance_to(patient.global_position))
 			stretcher.in_hands(crew)
 			place = _alongside(patient)
 			ends = await _bring(stretcher, crew, _between(crew[0].global_position, patient.global_position), place)
 	if patient:
-		patient.set_meta("crew", true)  # from now on they belong together
+		patient.set_meta("crew", true)
 		await _see_to(patient, place, ends[0], ends[1])
 		patient.remove_meta("down")
 		await stretcher.take(patient)

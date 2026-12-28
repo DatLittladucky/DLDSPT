@@ -75,7 +75,7 @@ static func somebody_else(looks: Dictionary, these: Array) -> Dictionary:
 ## look: skin, hair, shirt and trousers are colours. It can also have
 ##   long_hair, long_sleeves, beard, shorts: true or false
 ##   top: "tee", "long" or "jacket", and under: the colour of what's under the jacket
-##   shoes: "trainers" or "leather"
+##   shoes: "trainers" or "leather", which is black if they are in uniform
 ##   cap, beanie, peaked, helmet, hood, vest, pack, gloves: what colour theirs is
 ##   bands: the heights of two reflective bands on their coat, says: a word on their back
 ##   model: who exactly, one of MEN or WOMEN
@@ -104,9 +104,9 @@ static func _outfit(called: String, about: Dictionary, look: Dictionary) -> Dict
 		"brows": _paint(BROWS, "brows_" + about.brows, look.hair.darkened(0.2)),
 		top: _cloth(cut if top == "tee" else top, look.shirt, look.get("under", Color("3a3d42")))}
 	on.eyes.set_shader_parameter("pale", 0.0)
-	if shoes == "leather":  # it's rather orange as it comes
-		on.leather.set_shader_parameter("dye", Vector3(0.2, 0.18, 0.165))
-		on.leather.set_shader_parameter("pale", 0.16)
+	if shoes == "leather":  # it's rather orange as it comes, and black boots go with a uniform
+		on.leather.set_shader_parameter("dye", Vector3(0.05, 0.05, 0.055) if look.has("says") else Vector3(0.2, 0.18, 0.165))
+		on.leather.set_shader_parameter("pale", 0.7 if look.has("says") else 0.16)
 	if top == "tee":
 		on["arms"] = on.skin
 	var legs := _cloth(cut, look.trousers, look.trousers)

@@ -70,8 +70,19 @@ gets seven named cameras around a trail, a creek with a footbridge, a campsite a
 Hikers walk the trail, with a head torch after dark, and a ranger climbs down from the tower for a round.
 
 **Make something happen → The Skinwalker** brings on night, and something tall, thin and black starts
-stalking from tree to tree. It can attack whoever is on the ground, but not the ranger up in the tower.
-All a camera shows afterwards is the body, the claw marks and the torch they dropped. Nothing the AI
-reads ever names it. If the AI calls 999, a crew walks in from the car park: paramedics carry whoever is
-down away on a stretcher, the police look after the place, and firefighters put out the campfire. As in
-the house, that call rings nobody, and the answer says so.
+stalking from tree to tree. It can attack whoever is on the ground, but not the ranger up in the tower, and
+it keeps away from the emergency services. All a camera shows afterwards is the body, the claw marks and
+the torch they dropped. Nothing the AI reads ever names it.
+
+People deal with it even if the AI does nothing:
+
+| Who | What they do |
+|---|---|
+| Hikers, ranger | Run if they see it. Kneel down beside a body, ring 999, wait there, and tell an officer what they saw. Hikers also stop and look when they hear a scream |
+| Paramedics | One treats whoever is down while the other looks around. They come back with the stretcher for everybody they know of |
+| Police | One stays where it happened. The other searches the trail, the camp and the tower, and radios the paramedics if somebody else is down |
+| Firefighters | Put out the campfire |
+
+The AI hears about it as events: `scream`, `emergency_call`, `emergency_vehicle_arrived` and `emergency_help`,
+with the closest area. If it calls 999 itself and names an area, help goes there. As in the house, that call
+rings nobody, and the answer says so.

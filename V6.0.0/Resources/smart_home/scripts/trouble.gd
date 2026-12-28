@@ -21,11 +21,11 @@ const Yard := preload("res://scripts/yard.gd")
 const KERB_SIDE := Vector3(-10.1, 0, 8.0)
 const SERVICES := {
 	"police": {"who": "Police officer", "paint": Color("d9dde0"), "stripe": Color("c8e52b"), "wears": {"shirt": Color("1d2127"), "trousers": Color("17191d"), "long_sleeves": true,
-		"extras": {"peaked": Color("14161c"), "vest": Color("c3d92e"), "says": "police"}}},
+		"extras": {"peaked": Color("14161c"), "vest": Color("c3d92e"), "says": "police", "shoes": "leather"}}},
 	"fire": {"who": "Firefighter", "paint": Color("b3121b"), "stripe": Color("e8d02a"), "wears": {"shirt": Color("a8874a"), "trousers": Color("a8874a"),
 		"extras": {"top": "jacket", "helmet": Color("d6c23a"), "bands": Vector2(1.0, 1.3), "says": "fire", "shoes": "leather"}}},
 	"ambulance": {"who": "Paramedic", "paint": Color("e2d422"), "stripe": Color("1f7a3a"), "wears": {"shirt": Color("2c5c3d"), "trousers": Color("24402c"), "long_sleeves": true,
-		"extras": {"bands": Vector2(1.04, 1.24), "says": "ambulance"}}},
+		"extras": {"bands": Vector2(1.04, 1.24), "says": "ambulance", "shoes": "leather"}}},
 }
 const OVER_THE_FENCE := Vector3(19.4, 0, 13.0)
 ## How fast smoke clears per second in a closed house, and how much an open door adds.

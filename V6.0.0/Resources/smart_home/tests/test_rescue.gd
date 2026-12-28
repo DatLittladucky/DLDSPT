@@ -425,3 +425,53 @@ func test_a_hiker_who_is_somewhere_else_walks_back_to_the_trail_round_the_trees(
 		check(back, "they never got back to the trail")
 		hiker.free()
 	equal(into, 0, "moments in a tree")
+
+
+# ---------- leaving ----------
+func test_nobody_hangs_about_in_the_car_park() -> void:
+	home.scout.free()
+	await _call("police", "Somebody is screaming at the creek")
+	var waits := {}
+	var longest := 0
+	for i in 60 * 400:
+		await get_tree().physics_frame
+		for officer: Node3D in _crew("Police officer"):
+			var id := officer.get_instance_id()
+			if officer.global_position.distance_to(home.woods.access[0]) < 1.5 and officer._body.walking < 0.05:
+				waits[id] = waits.get(id, 0) + 1
+				longest = maxi(longest, waits[id])
+		if home.trouble.crews._out.is_empty():
+			break
+	equal(home.trouble.crews._out, {}, "services still out")
+	check(longest < 60 * 3, "somebody stood there for %d s" % (longest / 60))
+
+
+func test_an_officer_who_is_carried_off_still_walks_out() -> void:
+	home.scout.free()
+	await _call("police", "Somebody is screaming near the footbridge")
+	await until(func() -> bool: return times_heard("emergency_help", {"service": "police"}) == 1, 300, "the police being done")
+	await seconds(4.0)
+	var officer: Node3D = _crew("Police officer")[0]
+	officer.carried = true
+	officer.global_position = home.CAMP + Vector3(1.2, 0, -1.2)
+	await seconds(1.0)
+	officer.carried = false
+	var last := Vector3.ZERO
+	for i in 60 * 200:
+		await get_tree().physics_frame
+		if not is_instance_valid(officer) or officer.is_queued_for_deletion():
+			break
+		last = officer.global_position
+	check(last.distance_to(home.woods.access[0]) < 2.0, "they vanished %.0f m from the car park" % last.distance_to(home.woods.access[0]))
+
+
+func test_whoever_they_have_found_cant_be_taken_away_from_them() -> void:
+	home.scout.free()
+	home.trouble.crews._out["police"] = {}
+	home.trouble.crews.tell("ambulance", null, home.woods.trail[60])
+	await until(func() -> bool: return _crew("Paramedic").size() == 2, 60, "the paramedics")
+	var body := await _victim(60, 6.0)
+	await until(func() -> bool: return not is_instance_valid(body) or body.has_meta("reported"), 200, "them finding somebody")
+	await until(func() -> bool: return _crew("Paramedic").all(func(p: Node3D) -> bool: return p._body.bearing), 90, "them fetching the stretcher")
+	check(body.has_meta("crew"), "somebody could still delete them")
+	await until(func() -> bool: return _taken() == 1, 300, "them being taken to hospital")
