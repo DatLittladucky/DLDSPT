@@ -268,7 +268,8 @@ func test_the_police_want_to_know_what_the_hiker_saw() -> void:
 			break
 		for officer: Node3D in _crew("Police officer"):
 			var to := (officer.global_position - hiker.global_position) * Vector3(1, 0, 1)
-			if to.length() < 1.8 and officer.pose == "phone" and hiker.pose == "stand":
+			# Not whoever just stands near with their notebook out: the one who is asking them.
+			if officer.get_meta("asking", 0) == hiker.get_instance_id() and to.length() < 1.8 and officer.pose == "phone" and hiker.pose == "stand":
 				talked += 1
 				looks += int(-hiker.global_basis.z.dot(to) > to.length() * 0.9 and officer.global_basis.z.dot(to) > to.length() * 0.9)
 	check(talked > 60 * 10, "nobody asked them anything (%d)" % talked)

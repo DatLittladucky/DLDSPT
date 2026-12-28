@@ -465,12 +465,14 @@ func _ask(who: Node3D, witness: Node3D) -> void:
 	var apart := ((who.global_position - witness.global_position) * Vector3(1, 0, 1)).normalized() * 1.25
 	await who.walk_to(home.navigation.closest(witness.global_position + apart, Navigation.PERSON))
 	who.pose = "phone"
+	who.set_meta("asking", witness.get_instance_id() if is_instance_valid(witness) else 0)
 	for i in randi_range(16, 28):
 		if not witnesses.is_fine(witness):
 			break
 		who.face(witness.global_position)
 		witness.face(who.global_position)
 		await who.stay(1.0)
+	who.remove_meta("asking")
 	who.pose = "stand"
 	if is_instance_valid(witness):
 		witness.remove_meta("witness")
