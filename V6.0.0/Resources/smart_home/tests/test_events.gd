@@ -125,3 +125,19 @@ func test_courier_rings_then_checks_their_phone() -> void:
 	await until(look, 120, "looking at the phone")
 	check(poses.has("reach"), "should reach for the bell first: %s" % [poses.keys()])
 	check(poses.get("phone", false) and not poses.get("stand", true), "a phone in the hand only then: %s" % [poses])
+
+
+func test_people_bend_forwards_to_look_at_things() -> void:
+	var person: Node3D = home.welcome("person", "Reader", Vector3(3, 0, 8.5))
+	person.obedient = true
+	for pose: String in ["phone", "busy", "stand"]:
+		person.pose = pose
+		await seconds(1.5)
+		var face: Vector3 = -person._body._joints.head.global_basis.z
+		var ahead: Vector3 = -person.global_basis.z
+		check(face.y < (-0.25 if pose != "stand" else 0.05), "%s: looking %.2f up" % [pose, face.y])
+		var lean: Vector3 = person._body._joints.trunk.global_basis.y
+		check(lean.dot(ahead) > 0.01, "%s: leaning %.2f forward" % [pose, lean.dot(ahead)])
+		if pose == "phone":
+			var seen: Vector3 = person.to_local(person._body.phone.global_position)
+			check(seen.y > 0.9 and seen.y < 1.4 and seen.z < -0.15, "phone held at %s" % seen)
