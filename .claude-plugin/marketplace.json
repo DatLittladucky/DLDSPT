@@ -1,0 +1,12 @@
+{
+  "name": "dldspt",
+  "description": "Plugins that go with DLDSPT.",
+  "owner": { "name": "DatLittlaDucky" },
+  "plugins": [
+    {
+      "name": "central-nervous-system",
+      "source": "./central-nervous-system",
+      "description": "Tell Claude what you want in plain words and it runs your home and connected tools."
+    }
+  ]
+}
