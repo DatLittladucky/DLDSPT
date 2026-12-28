@@ -7,6 +7,9 @@ signal command_started(id: String, action: String, args: Dictionary)
 ## `answer` is {ok, result} or {ok, error}, with the {picture} if there is one.
 signal command_finished(id: String, answer: Dictionary, milliseconds: int)
 
+const Shapes := preload("res://scripts/shapes.gd")
+const Outdoors := preload("res://scripts/outdoors.gd")
+const Yard := preload("res://scripts/yard.gd")
 const Device := preload("res://scripts/device.gd")
 const Dirt := preload("res://scripts/dirt.gd")
 const Living := preload("res://scripts/living.gd")
@@ -58,6 +61,12 @@ func _ready() -> void:
 	timer.timeout.connect(_save)
 	add_child(timer)
 	timer.start(SAVE_EVERY)
+
+
+func _exit_tree() -> void:
+	Shapes.forget()
+	Outdoors.forget()
+	Yard.forget_plants()
 
 
 func _notification(what: int) -> void:

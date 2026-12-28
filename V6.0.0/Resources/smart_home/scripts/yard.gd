@@ -15,6 +15,10 @@ var _lit: Array[MeshInstance3D] = []
 static var _grown := {}  # the leaves of plants that look the same: [kind, size, variant, colour] -> mesh
 
 
+static func forget_plants() -> void:
+	_grown.clear()
+
+
 func _enter_tree() -> void:
 	super()
 	add_to_group("dusk")

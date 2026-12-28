@@ -149,6 +149,11 @@ static var _tufts: MultiMesh
 static var _horizon: Mesh
 
 
+static func forget() -> void:
+	_tufts = null
+	_horizon = null
+
+
 ## Tufts all over the lawn, and longer ones where no mower gets: along walls and fences, and around the trees.
 func _grass() -> MultiMesh:
 	if _tufts:

@@ -294,6 +294,15 @@ static func contact(parent: Node3D, footprint: Vector2, strength := 0.5) -> Mesh
 
 # ---------- meshes ----------
 static var _contact: ShaderMaterial
+
+
+## Let go of everything that is kept for reuse. Godot 4.5 complains at exit about whatever is still held.
+static func forget() -> void:
+	_contact = null
+	_foliage = null
+	_shared_surface = null
+	_lofts.clear()
+	_corners.clear()
 static var _foliage: ShaderMaterial
 static var _lofts := {}
 static var _corners := {}  # bends per edge -> {directions: the way out for each point, by corner; triangles}
