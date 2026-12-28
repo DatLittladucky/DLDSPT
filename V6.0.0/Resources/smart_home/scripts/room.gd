@@ -15,6 +15,8 @@ const CEILING_HEIGHT := 2.6
 @export var floor_color := Color("9b7653")
 ## A porch or yard: no ceiling, and weather gets in.
 @export var outdoors := false
+## Just a named stretch of ground, with nothing to draw.
+@export var bare := false
 
 var _surfaces: Array[ShaderMaterial] = []
 
@@ -24,6 +26,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if bare:
+		return
 	_surface(-0.05, flooring, floor_color)
 	if not outdoors:
 		_surface(CEILING_HEIGHT + 0.05, PLASTER, Color("e6e2d8")).layers = Layers.SEE_CEILINGS

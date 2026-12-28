@@ -133,11 +133,15 @@ func _build_ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(400, 400)
 	_ground.shader = GROUND
-	Shapes.add(self, plane, Vector3(4, GROUND_LEVEL, 6), _ground)
+	var floor_of_the_woods := _leaf_litter() if wild else null
+	Shapes.add(self, plane, Vector3(4, GROUND_LEVEL, 6), floor_of_the_woods if wild else _ground)
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.STRUCTURE
 	Shapes.collide(body, Vector3(80, 1, 80), Vector3(4, -0.5, 6))
 	add_child(body)
+	if wild:
+		_tree_line()
+		return
 	var grass := MultiMeshInstance3D.new()
 	grass.multimesh = _grass()
 	grass.material_override = ShaderMaterial.new()
@@ -150,12 +154,33 @@ func _build_ground() -> void:
 static var _tufts: MultiMesh
 static var _horizon: Mesh
 
+## Open country: bare earth and no garden, street or lawn.
+@export var wild := false
+
 var _window_shadows := true
 
 
 static func forget() -> void:
 	_tufts = null
 	_horizon = null
+
+
+## Brown and green patches, for ground nobody looks after.
+func _leaf_litter() -> StandardMaterial3D:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.03
+	var colours := Gradient.new()
+	colours.offsets = [0.25, 0.5, 0.75]
+	colours.colors = [Color("241c12"), Color("3a2f1d"), Color("2c3820")]
+	var picture := NoiseTexture2D.new()
+	picture.noise = noise
+	picture.color_ramp = colours
+	picture.seamless = true
+	var look := StandardMaterial3D.new()
+	look.albedo_texture = picture
+	look.uv1_scale = Vector3(30, 30, 30)
+	look.roughness = 1.0
+	return look
 
 
 ## Tufts all over the lawn, and longer ones where no mower gets: along walls and fences, and around the trees.

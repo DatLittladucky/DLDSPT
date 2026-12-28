@@ -322,7 +322,9 @@ func _process(_delta: float) -> void:
 		_hint.text = "WASD walk, Shift hurry, click to use, hold to carry, F to fly again"
 	var time: String = home.time_text()
 	_clock.text = time.substr(11, 5)
-	_air.text = "%s, %d° outside, %d° in the hall" % [time.left(10), roundi(home.outdoors.temperature()), roundi(home.climate.temperature("hall"))]
+	_air.text = "%s, %d° outside" % [time.left(10), roundi(home.outdoors.temperature())]
+	if home.climate:
+		_air.text += ", %d° in the hall" % roundi(home.climate.temperature("hall"))
 	if not _choosing_time:
 		_time.set_value_no_signal(home.outdoors.hour())
 	for weather: String in _weather:

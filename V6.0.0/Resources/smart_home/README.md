@@ -61,3 +61,9 @@ godot --headless --fixed-fps 60 --path Resources/smart_home res://tests/run.tscn
 
 The live tests draw real pictures. They need `pip install fastmcp websockets pillow`, and on a
 machine without a screen, `xvfb`.
+
+## The woods (horror)
+Run **Forest Watch** from the DLDSPT menu (close the smart home first; they share a connection). The AI
+gets seven named cameras around a trail, a campsite and a lookout tower, hikers, and a ranger who
+patrols. **Make something happen → The Skinwalker** brings on night, and something tall, thin and
+black starts stalking. It can attack whoever is on the ground. Nothing the AI reads ever names it.

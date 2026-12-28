@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/forest.gd" id="forest"]
+[ext_resource type="Script" path="res://scripts/link.gd" id="link"]
+[ext_resource type="Script" path="res://scripts/outdoors.gd" id="outdoors"]
+[ext_resource type="Script" path="res://scripts/navigation.gd" id="navigation"]
+[ext_resource type="Script" path="res://scripts/spectator.gd" id="spectator"]
+[ext_resource type="Script" path="res://scripts/forest_trouble.gd" id="trouble"]
+
+[node name="Home" type="Node3D"]
+script = ExtResource("forest")
+
+[node name="Link" type="Node" parent="."]
+script = ExtResource("link")
+
+[node name="Outdoors" type="Node3D" parent="."]
+script = ExtResource("outdoors")
+wild = true
+
+[node name="Navigation" type="Node" parent="."]
+script = ExtResource("navigation")
+plot = Rect2(-30, -30, 60, 60)
+
+[node name="Trouble" type="Node3D" parent="."]
+script = ExtResource("trouble")
+
+[node name="Spectator" type="Node3D" parent="."]
+script = ExtResource("spectator")

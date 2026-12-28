@@ -4,7 +4,8 @@ extends Node
 enum {ROBOT, PERSON}
 
 const CELL := 0.2
-const PLOT := Rect2(-14, -6, 34, 24)
+## The ground that can be walked on.
+@export var plot := Rect2(-14, -6, 34, 24)
 ## Half the width of whoever is walking, and a little to spare.
 const CLEARANCE := {ROBOT: 0.21, PERSON: 0.24}
 const NOWHERE := Vector2i(-1, -1)
@@ -34,9 +35,9 @@ func refresh() -> int:
 
 func _draw(who: int) -> AStarGrid2D:
 	var map := AStarGrid2D.new()
-	map.region = Rect2i(Vector2i.ZERO, Vector2i(PLOT.size / CELL))
+	map.region = Rect2i(Vector2i.ZERO, Vector2i(plot.size / CELL))
 	map.cell_size = Vector2(CELL, CELL)
-	map.offset = PLOT.position + map.cell_size / 2
+	map.offset = plot.position + map.cell_size / 2
 	map.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	map.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	map.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
@@ -79,7 +80,7 @@ func _flat(point: Vector3) -> Vector2:
 
 
 func cell_at(point: Vector2) -> Vector2i:
-	return Vector2i(((point - PLOT.position) / CELL).floor())
+	return Vector2i(((point - plot.position) / CELL).floor())
 
 
 func cell_of(point: Vector3) -> Vector2i:
@@ -87,7 +88,7 @@ func cell_of(point: Vector3) -> Vector2i:
 
 
 func _middle_of(cell: Vector2i) -> Vector2:
-	return PLOT.position + (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
+	return plot.position + (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
 
 
 func point_of(cell: Vector2i) -> Vector3:
