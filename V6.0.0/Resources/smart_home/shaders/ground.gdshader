@@ -1,21 +1,12 @@
 shader_type spatial;
 // The plot: grass, a street, a driveway and a path to the porch. Snow settles on all of it.
 
+#include "noise.gdshaderinc"
+
 uniform float snow : hint_range(0.0, 1.0) = 0.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
 varying vec2 at;
-
-float random(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = smoothstep(0.0, 1.0, fract(p));
-	return mix(mix(random(cell), random(cell + vec2(1, 0)), f.x),
-		mix(random(cell + vec2(0, 1)), random(cell + vec2(1, 1)), f.x), f.y);
-}
 
 bool inside(vec2 p, vec2 low, vec2 high) {
 	return all(greaterThan(p, low)) && all(lessThan(p, high));

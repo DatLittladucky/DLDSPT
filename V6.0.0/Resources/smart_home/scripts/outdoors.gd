@@ -211,5 +211,7 @@ func _repaint() -> void:
 	_world.fog_depth_end = 26.0 if foggy else 170.0
 	_world.fog_light_color = cloud.lightened(0.15 * day) if foggy else horizon
 	_world.fog_sky_affect = 1.0 if foggy else 0.0
+	if is_inside_tree():
+		get_tree().call_group("walls", "let_in", horizon.lerp(Color.WHITE, 0.45), 0.85 * day * lerpf(1.0, 0.6, _grey) + _flash)
 	_ground.set_shader_parameter("snow", _snow)
 	_ground.set_shader_parameter("wet", _wet)

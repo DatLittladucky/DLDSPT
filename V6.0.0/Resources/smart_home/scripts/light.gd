@@ -140,7 +140,7 @@ func _show_level() -> void:
 	_bulb.light_color = tint
 	_bulb.light_energy = _level * 1.5
 	_bounce.light_color = tint
-	_bounce.light_energy = _level * 0.3
+	_bounce.light_energy = _level * 0.55
 	_glass.emission = tint
 	_glass.emission_energy_multiplier = _level * 1.6
 

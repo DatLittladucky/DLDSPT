@@ -33,3 +33,58 @@ func test_welding_keeps_shapes_and_colours() -> void:
 		check(arrays[Mesh.ARRAY_COLOR][i].is_equal_approx(Color.RED if at.x > 0 else Color.BLUE), "colour at %s" % at)
 	check(box.is_equal_approx(AABB(Vector3(-3, -0.5, -0.5), Vector3(5.5, 1, 1))), "size %s" % box)
 	thing.free()
+
+
+func _bounds(thing: Node3D) -> AABB:
+	var arrays: Array = thing.get_child(0).mesh.surface_get_arrays(0)
+	var box := AABB(arrays[Mesh.ARRAY_VERTEX][0], Vector3.ZERO)
+	for at: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		box = box.expand(at)
+	return box
+
+
+func test_edges_are_rounded_without_changing_the_size() -> void:
+	const Shapes := preload("res://scripts/shapes.gd")
+	for size: Vector3 in [Vector3(1.6, 0.05, 0.9), Vector3(0.06, 0.7, 0.06), Vector3(0.5, 0.5, 0.5)]:
+		var thing := Node3D.new()
+		add_child(thing)
+		Shapes.box(thing, size, Vector3.ZERO, Color.RED)
+		Shapes.weld(thing)
+		check(_bounds(thing).is_equal_approx(AABB(-size / 2, size)), "%s became %s" % [size, _bounds(thing)])
+		for at: Vector3 in thing.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			check(not at.abs().is_equal_approx(size / 2), "there is still a sharp corner on %s" % size)
+		thing.free()
+
+
+func test_a_finish_goes_along_with_the_colour() -> void:
+	const Shapes := preload("res://scripts/shapes.gd")
+	var thing := Node3D.new()
+	add_child(thing)
+	Shapes.box(thing, Vector3.ONE, Vector3(2, 0, 0), Shapes.finish(Color.RED, Shapes.WOOD))
+	Shapes.box(thing, Vector3.ONE, Vector3(-2, 0, 0), Color.RED)
+	Shapes.weld(thing)
+	equal(thing.get_child_count(), 1, "parts")
+	var arrays: Array = thing.get_child(0).mesh.surface_get_arrays(0)
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		var wooden: bool = arrays[Mesh.ARRAY_VERTEX][i].x > 0.0
+		var made_of: float = arrays[Mesh.ARRAY_COLOR][i].a
+		check(absf(made_of - (Shapes.WOOD if wooden else Shapes.PAINT)) < 0.01, "finish %.2f" % made_of)
+	thing.free()
+
+
+func test_soft_shapes_face_outwards() -> void:
+	const Shapes := preload("res://scripts/shapes.gd")
+	var thing := Node3D.new()
+	add_child(thing)
+	var line := PackedVector2Array([Vector2(-0.5, 0), Vector2(-0.4, 0.5), Vector2(0.4, 0.5), Vector2(0.5, 0)])
+	for part: MeshInstance3D in [Shapes.cushion(thing, Vector3(0.5, 0.2, 0.5), Vector3.ZERO, Color.RED), Shapes.loft(thing, [[-0.2, 0.1, 0.1], [0.2, 0.1, 0.1]], Vector3.ZERO, Color.RED),
+			Shapes.box(thing, Vector3(0.4, 0.4, 0.4), Vector3.ZERO, Color.RED), Shapes.drape(thing, line, 0.5, Vector3.ZERO, Color.RED), Shapes.pleats(thing, 0.5, 0.5, Vector3(0, 0.25, 0), Color.RED)]:
+		var arrays: Array = part.mesh.surface_get_arrays(0)
+		var volume := 0.0
+		for i in range(0, arrays[Mesh.ARRAY_INDEX].size(), 3):  # the signed volume is only positive if triangles face outwards
+			var at := []
+			for k in 3:
+				at.append(arrays[Mesh.ARRAY_VERTEX][arrays[Mesh.ARRAY_INDEX][i + k]])
+			volume += at[2].cross(at[1]).dot(at[0]) / 6.0
+		check(volume > 0.0, "part %d is inside out: %.5f" % [part.get_index(), volume])
+	thing.free()

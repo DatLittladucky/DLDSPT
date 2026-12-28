@@ -24,6 +24,8 @@ signal tick(delta: float)
 @export var skin := Color("c98f6b")
 @export var hair := Color("3a2618")
 @export var long_hair := false
+@export var long_sleeves := true
+@export var beard := false
 @export var shirt := Color("3f6fa8")
 @export var trousers := Color("2d3444")
 @export var fur := Color("b07a45")
@@ -69,7 +71,8 @@ func _ready() -> void:
 	_body = Body.new()
 	add_child(_body)
 	if is_person():
-		_body.build_person({"skin": skin, "hair": hair, "long_hair": long_hair, "shirt": shirt, "trousers": trousers}.merged(extras))
+		_body.build_person({"skin": skin, "hair": hair, "long_hair": long_hair, "long_sleeves": long_sleeves, "beard": beard,
+			"shirt": shirt, "trousers": trousers}.merged(extras))
 	else:
 		_body.build_pet(kind == "cat", fur)
 	var tall := 1.75 if is_person() else (0.35 if kind == "cat" else 0.6)
@@ -86,8 +89,9 @@ func _ready() -> void:
 static func random_looks(kind: String) -> Dictionary:
 	if kind != "person":
 		return {"fur": Color(FURS[kind].pick_random())}
-	return {"skin": Color(SKINS.pick_random()), "hair": Color(HAIRS.pick_random()), "long_hair": randf() < 0.5,
-		"shirt": Color(SHIRTS.pick_random()), "trousers": Color(TROUSERS.pick_random())}
+	var long := randf() < 0.5
+	return {"skin": Color(SKINS.pick_random()), "hair": Color(HAIRS.pick_random()), "long_hair": long, "beard": not long and randf() < 0.4,
+		"long_sleeves": randf() < 0.6, "shirt": Color(SHIRTS.pick_random()), "trousers": Color(TROUSERS.pick_random())}
 
 
 func is_person() -> bool:
