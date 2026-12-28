@@ -111,3 +111,17 @@ func test_nobody_can_say_who_is_there_but_the_camera() -> void:
 	var told := str(await ask("get_home_status")) + str(heard)
 	for word: String in ["courier", "delivery", "person", "burglar", "parcel"]:
 		check(word not in told.to_lower(), "'%s' gives away what only a camera can show" % word)
+
+
+func test_courier_rings_then_checks_their_phone() -> void:
+	Engine.time_scale = 5.0
+	home.trouble.start("delivery")
+	var courier: Node3D = home.living()[0]
+	var poses := {}
+	var look := func() -> bool:
+		if is_instance_valid(courier):
+			poses[courier.pose] = courier._body.phone.visible
+		return poses.has("phone")
+	await until(look, 120, "looking at the phone")
+	check(poses.has("reach"), "should reach for the bell first: %s" % [poses.keys()])
+	check(poses.get("phone", false) and not poses.get("stand", true), "a phone in the hand only then: %s" % [poses])

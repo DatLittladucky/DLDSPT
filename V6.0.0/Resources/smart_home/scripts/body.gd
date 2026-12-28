@@ -15,6 +15,8 @@ var walking := 0.0
 var carrying := false
 
 var _is_person := true
+## The phone in their right hand, out only while they look at it.
+var phone: MeshInstance3D
 var _joints := {}
 var _rest := {}  # how each joint is turned when nothing is going on
 var _stand_height := 0.0
@@ -67,6 +69,9 @@ func build_person(look: Dictionary) -> void:
 		_leg(_joint(hips, "hip_" + tag, Vector3(side * 0.088, 0, 0.012), Vector3(0, -side * 0.08, side * 0.02)), tag, trousers, look)
 	_dress(hips, trunk, look)
 	_weld_limbs()
+	phone = Shapes.box(_joints.elbow_right, Vector3(0.036, 0.13, 0.014), Vector3(-0.015, -0.36, -0.045), Color("15171c"))
+	phone.material_override = Shapes.paint(Color("9fb6d8"), 0.35)
+	phone.visible = false
 
 
 func _head(head: Node3D, look: Dictionary, slim: bool) -> void:
@@ -229,6 +234,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	_stride = _stride + delta * walking * (5.4 if _is_person else 11.0) if walking > 0.05 else 0.0
 	var goal := _person_goal() if _is_person else _pet_goal()
+	if phone:
+		phone.visible = pose == "phone"
 	if carrying:
 		goal.merge({"shoulder_left": Vector3(0.55, 0, 0.06), "shoulder_right": Vector3(0.55, 0, -0.06), "elbow_left": 1.0, "elbow_right": 1.0}, true)
 	var ease := 1.0 - exp(-9.0 * delta)
@@ -256,6 +263,13 @@ func _person_goal() -> Dictionary:
 		return {"height": seat + 0.095, "pitch": 0.12, "trunk": Vector3(-0.02 + breath, 0, 0.03 * sin(_time * 0.13)), "head": glance + Vector3(0.1, 0, 0),
 			"hip_left": Vector3(1.36, 0.16, -0.07), "hip_right": Vector3(1.3, -0.2, 0.1), "knee_left": -1.32, "knee_right": -1.12,
 			"shoulder_left": Vector3(0.42, 0, 0.02), "shoulder_right": Vector3(0.5, 0, 0.04), "elbow_left": Vector3(0.8, -0.35, 0), "elbow_right": Vector3(0.72, 0.4, 0)}
+	if pose == "phone":  # weight on one leg, shoulders rounded, chin down
+		return {"height": _stand_height - 0.012, "shift": 0.028, "pitch": Vector3(0, 0.05, 0.05), "trunk": Vector3(0.1 + breath, -0.06, -0.07), "head": Vector3(0.46, -0.14, 0.05),
+			"hip_left": Vector3(0.12, 0.16, -0.05), "knee_left": -0.22, "hip_right": Vector3(0, 0, -0.04),
+			"shoulder_right": Vector3(0.3, 0, -0.1), "elbow_right": Vector3(1.45, 0.45, 0), "shoulder_left": Vector3(-0.04, 0, 0), "elbow_left": 0.3}
+	if pose == "reach":
+		return {"height": _stand_height - 0.01, "trunk": Vector3(0.09, -0.14, 0.02), "head": Vector3(0.12, 0.08, 0), "knee_left": -0.12, "hip_left": 0.08,
+			"shoulder_right": Vector3(1.3, 0, -0.1), "elbow_right": 0.3, "shoulder_left": Vector3(-0.06, 0, 0), "elbow_left": 0.35}
 	if pose == "lie":
 		return {"height": seat + 0.12, "pitch": PI / 2, "trunk": Vector3(breath, 0.06, 0.04), "head": Vector3(0.12, 0.5, 0.0), "elbow_left": Vector3(1.1, -0.7, 0), "shoulder_left": Vector3(0.25, 0, -0.12),
 			"shoulder_right": Vector3(0.02, 0, 0.12), "elbow_right": 0.25, "hip_right": Vector3(0.1, -0.12, 0.1), "knee_right": -0.2, "hip_left": Vector3(0.0, 0, -0.06)}
@@ -265,12 +279,12 @@ func _person_goal() -> Dictionary:
 	if walking <= 0.05:
 		# Nobody stands on both legs equally. Which one it is changes every so often.
 		var lean := smoothstep(-0.25, 0.25, sin(_time * 0.21)) * 2.0 - 1.0
-		return {"height": _stand_height - 0.008, "shift": 0.022 * lean, "pitch": Vector3(0, 0.03 * lean, 0.035 * lean), "trunk": Vector3(breath - 0.01, -0.04 * lean, -0.055 * lean), "head": glance + Vector3(0.04, 0, 0),
+		return {"height": _stand_height - 0.008, "shift": 0.022 * lean, "pitch": Vector3(0, 0.03 * lean, 0.035 * lean), "trunk": Vector3(breath + 0.055, -0.04 * lean, -0.06 * lean), "head": glance + Vector3(0.1, 0, 0),
 			"hip_left": Vector3(0.09 * maxf(lean, 0.0), 0.12 * maxf(lean, 0.0), -0.035 * lean), "hip_right": Vector3(0.09 * maxf(-lean, 0.0), -0.12 * maxf(-lean, 0.0), -0.035 * lean),
 			"knee_left": -0.17 * maxf(lean, 0.0), "knee_right": -0.17 * maxf(-lean, 0.0),
 			"shoulder_left": Vector3(0.03 + breath, 0, 0), "shoulder_right": Vector3(-0.02 + breath, 0, 0), "elbow_left": 0.28, "elbow_right": 0.22}
 	var swing := sin(_stride)
-	return {"height": _stand_height - 0.022 + absf(cos(_stride)) * 0.025, "pitch": Vector3(0, swing * 0.1, cos(_stride) * 0.03), "trunk": Vector3(0.05, -swing * 0.17, -cos(_stride) * 0.03), "head": Vector3(0.02, swing * 0.07, 0),
+	return {"height": _stand_height - 0.022 + absf(cos(_stride)) * 0.025, "pitch": Vector3(0, swing * 0.1, cos(_stride) * 0.03), "trunk": Vector3(0.12, -swing * 0.17, -cos(_stride) * 0.04), "head": Vector3(0.1, swing * 0.07, 0.04),
 		"hip_left": swing * 0.48 + 0.04, "hip_right": -swing * 0.48 + 0.04,
 		"knee_left": -0.12 - 0.8 * maxf(0.0, cos(_stride)), "knee_right": -0.12 - 0.8 * maxf(0.0, -cos(_stride)),
 		"shoulder_left": -swing * 0.42, "shoulder_right": swing * 0.42, "elbow_left": 0.32 + maxf(0.0, -swing) * 0.25, "elbow_right": 0.32 + maxf(0.0, swing) * 0.25}

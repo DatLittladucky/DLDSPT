@@ -60,6 +60,8 @@ void fragment() {
 		SPECULAR = 0.1;
 	} else if (made_of > 0.35) {  // skin
 		color *= mix(0.93, 1.05, worn);
+		color *= mix(0.62, 1.04, smoothstep(-0.8, 0.35, normalize(out_way).y));  // in shadow under the brow, nose and chin
+		color = mix(color, color * vec3(1.08, 0.82, 0.78), smoothstep(0.55, 0.85, noise3(spot * 26.0)));  // blotches
 		color = mix(color, color * vec3(1.12, 0.86, 0.8), 0.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0));
 		ROUGHNESS = 0.55;
 		SPECULAR = 0.35;
