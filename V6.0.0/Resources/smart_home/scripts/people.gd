@@ -23,6 +23,9 @@ const WOMEN := {
 	"woman_4": {"skin": Color("e6b798"), "eyes": "brown", "brows": "07", "hair": "long01"},
 }
 
+## Hair that hangs loose, which nobody wears on duty.
+const LOOSE := ["bob01", "long01"]
+
 static var _scenes := {}
 static var _pictures := {}
 
@@ -42,6 +45,8 @@ static func who(look: Dictionary) -> String:
 	var best := ""
 	var least := INF
 	for one: String in all:
+		if look.has("says") and all[one].hair in LOOSE:
+			continue
 		var skin: Color = all[one].skin
 		var off := absf(skin.get_luminance() - look.skin.get_luminance()) * 4.0
 		if all[one].get("old", false) != grey:
@@ -51,6 +56,19 @@ static func who(look: Dictionary) -> String:
 			least = off
 			best = one
 	return best
+
+
+## The same clothes, on somebody who isn't one of `these` as long as there is anybody left.
+static func somebody_else(looks: Dictionary, these: Array) -> Dictionary:
+	var on: Dictionary = looks.get("extras", {})
+	var all := MEN.merged(WOMEN)
+	var left := all.keys().filter(func(one: String) -> bool: return not one in these and not (on.has("says") and all[one].hair in LOOSE))
+	if left.is_empty():
+		return looks
+	var one: String = left.pick_random()
+	var about: Dictionary = all[one]
+	var hair := Color("8f8f8f") if about.get("old", false) else (Color("1e1712") if about.skin.v < 0.5 else Color("4a3020"))
+	return looks.merged({"skin": about.skin, "hair": hair, "long_hair": one in WOMEN, "beard": looks.beard and one in MEN, "extras": on.merged({"model": one})}, true)
 
 
 ## Somebody's bones, with everything they wear on them.

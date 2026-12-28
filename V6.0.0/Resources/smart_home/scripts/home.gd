@@ -230,8 +230,8 @@ func stranger(wears := {}) -> Dictionary:
 	for attempt in 60:
 		looks = Living.random_looks("person").merged(wears, true)
 		if not People.who(looks.merged(looks.get("extras", {}))) in here:
-			break
-	return looks
+			return looks
+	return People.somebody_else(looks, here)
 
 
 ## Let somebody in: a person, a dog or a cat. `looks` can set any of their colours.

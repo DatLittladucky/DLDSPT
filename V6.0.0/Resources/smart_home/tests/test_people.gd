@@ -154,14 +154,63 @@ func test_hair_goes_with_the_skin() -> void:
 
 func test_no_two_people_look_alike() -> void:
 	const Town := preload("res://scripts/trouble.gd")
-	for round_ in 6:
+	for round_ in 8:
 		seed(round_)
 		var here: Array[Node3D] = []
 		var faces := []
-		for i in 7:
-			var looks: Dictionary = {} if i % 2 else home.stranger(Town.SERVICES.ambulance.wears)
+		for i in 9:  # as many as there are bodies
+			var looks: Dictionary = {} if i > 4 else home.stranger(Town.SERVICES.ambulance.wears)
 			here.append(home.welcome("person", "Guest", Vector3(-4, 0, i), looks))
 			here[-1].obedient = true
 			check(not here[-1].who() in faces, "there are two of %s" % here[-1].who())
 			faces.append(here[-1].who())
 		here.map(func(somebody: Node3D) -> void: somebody.free())
+
+
+func test_nobody_in_uniform_has_their_hair_in_their_face() -> void:
+	const Living := preload("res://scripts/living.gd")
+	var women := 0
+	for i in 300:
+		var called := People.who(Living.random_looks("person").merged({"says": "police"}))
+		women += int(called in People.WOMEN)
+		check(People.WOMEN.get(called, {}).get("hair", "") not in ["bob01", "long01"], "%s on duty with loose hair" % called)
+	check(women > 60, "only %d women in 300 officers" % women)
+
+
+func test_the_phone_is_at_their_ear_when_they_ring_somebody() -> void:
+	for model: String in People.MEN.keys() + People.WOMEN.keys():
+		var person := _somebody({"extras": {"model": model}})
+		await seconds(0.1)
+		check(not person._body.phone.visible, "%s: holding a phone for no reason" % model)
+		person._body.calling = true
+		for pose: String in ["stand", "kneel"]:
+			person.pose = pose
+			await seconds(1.5)
+			var head: Node3D = person._body._joints.head
+			var phone: Node3D = person._body.phone
+			check(phone.visible, "%s, %s: no phone" % [model, pose])
+			var ear := head.to_local(phone.to_global(Vector3(0, -0.075, 0)))
+			var mouth := head.to_local(phone.to_global(Vector3(0, 0.075, 0)))
+			check(ear.distance_to(Vector3(0.095, 0.065, 0.0)) < 0.03, "%s, %s: its top is at %s of their head" % [model, pose, ear])
+			check(mouth.y < 0.0 and mouth.z < -0.03 and mouth.x > 0.06, "%s, %s: its other end is at %s of their head" % [model, pose, mouth])
+			var elbow: Vector3 = person.to_local(person._body.where("elbow_right"))
+			var shoulder: Vector3 = person.to_local(person._body.where("shoulder_right"))
+			check(elbow.y < shoulder.y, "%s, %s: their elbow is up at %.2f, and their shoulder at %.2f" % [model, pose, elbow.y, shoulder.y])
+		person.free()
+
+
+func test_whoever_searches_looks_to_both_sides() -> void:
+	for speed: float in [0.0, 1.4]:
+		var person := _somebody()
+		person._body.walking = speed
+		person._body.searching = true
+		var least := INF
+		var most := -INF
+		for i in 60 * 9:
+			await get_tree().physics_frame
+			var ahead: Vector3 = person.global_basis.inverse() * -person._body._joints.head.global_basis.z
+			var turned := rad_to_deg(atan2(ahead.x, -ahead.z))
+			least = minf(least, turned)
+			most = maxf(most, turned)
+		check(least < -35.0 and most > 35.0, "at %.1f m/s they only looked from %.0f to %.0f degrees" % [speed, least, most])
+		person.free()

@@ -26,11 +26,15 @@ var walking := 0.0
 var carrying := false
 ## Whether they have hold of the handles of a stretcher.
 var bearing := false
+## Talking on the phone, whatever else they are doing.
+var calling := false
+## Looking for somebody, to the left and to the right.
+var searching := false
 ## Gives how high the ground is at a point in the world. It is level if nobody says.
 var ground := Callable()
 ## Which way they fell: 0 is on their back, 1 is on their front.
 var fall := 0
-## The phone in their right hand, out only while they look at it.
+## The phone in their right hand, out only while they use it.
 var phone: MeshInstance3D
 
 var _bones: Skeleton3D
@@ -105,7 +109,7 @@ func _process(delta: float) -> void:
 
 func _think(delta: float) -> void:
 	_time += delta
-	var doing := "%s %s %s" % [pose, walking > 0.05, bearing or carrying]
+	var doing := "%s %s %s %s %s" % [pose, walking > 0.05, bearing or carrying, calling, searching]
 	if doing != _doing:
 		_takes = 0.8 if pose in ["sit", "lie", "kneel"] or _doing.begins_with("sit") or _doing.begins_with("lie") or _doing.begins_with("kneel") else (0.3 if walking > 0.05 else 0.45)
 		_doing = doing
@@ -127,8 +131,12 @@ func _think(delta: float) -> void:
 		for side in 2:
 			_turn(SHOULDER + RIGHT * side, 0.0, 0.0, (side * 2.0 - 1.0) * 0.09)
 			_turn(ELBOW + RIGHT * side, 0.05)
+	if searching:
+		_look(-0.1, 0.95 * sin(PI / 2 * sin(_time * 1.1)))  # for a moment they keep looking at each side
+	if calling:
+		_ring()
 	if phone:
-		phone.visible = pose == "phone"
+		phone.visible = calling or pose == "phone"
 	var part := smoothstep(0.0, 1.0, _part)
 	_hips = _from_hips.lerp(_goal_hips, part)
 	_bones.set_bone_pose_position(HIPS, _hips)
@@ -247,6 +255,17 @@ func _phone() -> void:
 	_turn(WRIST + RIGHT, 0.12, -1.15)
 	_turn(SHOULDER, -0.05)
 	_turn(ELBOW, 0.3)
+
+
+## The phone from their right ear down to their mouth. Everything but that arm must be set first.
+func _ring() -> void:
+	var at := _goal_hips
+	var head := Basis(_goal[HIPS])
+	for bone: int in [TRUNK, CHEST, NECK, HEAD]:
+		at += head * _rest[bone]
+		head *= Basis(_goal[bone])
+	var down := Vector3(0.0, -0.87, -0.49).normalized()
+	_hold(1, at + head * Vector3(0.123, -0.084, -0.098), head * Basis(Vector3.RIGHT, down, Vector3.RIGHT.cross(down)), head * Vector3(-0.3, 1.0, 0.2))
 
 
 func _reach() -> void:
