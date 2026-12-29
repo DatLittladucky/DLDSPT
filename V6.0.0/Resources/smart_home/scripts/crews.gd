@@ -2,6 +2,8 @@ extends Node
 ## Who comes to the woods when somebody rings 999, and what they do there. Nobody leaves before they have looked for
 ## others who are hurt, and everybody they know of has been taken to hospital.
 
+const Vehicle := preload("res://scripts/vehicle.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 const Navigation := preload("res://scripts/navigation.gd")
 const Town := preload("res://scripts/trouble.gd")
 const Stretcher := preload("res://scripts/stretcher.gd")
@@ -22,6 +24,12 @@ var witnesses: Node:
 		return get_parent().witnesses
 ## Services that have been sent for: where to, and whether that was for somebody who is down.
 var _out := {}
+## Seconds from the call until a vehicle gets out here, and from then until its crew sets off on foot.
+var response := Vector2(600, 1020)
+var kit_up := Vector2(45, 110)
+var beacons: Node3D  # the blue lights, out by the car park
+var _parked := 0
+const VAN := Vector3(-23.3, 0, 17.0)
 var _screams: Array[Vector3] = []  # that nobody has gone to see about since the police came
 
 
@@ -77,7 +85,9 @@ func hear(at: Vector3) -> void:
 
 
 func _attend(service: String) -> void:
-	await get_tree().create_timer(randf_range(20, 40), false, true).timeout
+	await get_tree().create_timer(randf_range(response.x, response.y), false, true).timeout
+	_park(1)
+	await get_tree().create_timer(randf_range(kit_up.x, kit_up.y), false, true).timeout
 	while is_near(home.woods.access[0], 9.0):  # one crew at a time on the way in from the car park
 		await get_tree().create_timer(1.0, false, true).timeout
 	home.report("emergency_vehicle_arrived", {"service": service}, true)
@@ -96,8 +106,62 @@ func _attend(service: String) -> void:
 	else:
 		await _at_once([_leave.bind(crew[0], 0.0), _leave.bind(crew[1], 2.0)])
 	_out.erase(service)
+	_park(-1)
 	if service == "ambulance" and _next() != null:
 		tell(service, _next())  # somebody was found just as they left
+
+
+## A van pulls up at the end of the track with its lights going, half in the trailhead camera's picture.
+func _park(change: int) -> void:
+	_parked += change
+	if beacons == null:
+		beacons = _van()
+	beacons.visible = _parked > 0
+
+
+func _van() -> Node3D:
+	var van := Node3D.new()
+	add_child(van)
+	var nose := Vector3(-4.5, 0, 8.0).normalized()  # up the track, as it came
+	var side_on := nose.cross(Vector3.UP)
+	var on := func(at: Vector3) -> Vector3: return Vector3(at.x, home.ground(at), at.z)
+	var front: Vector3 = on.call(VAN + nose * 1.5)
+	var back: Vector3 = on.call(VAN - nose * 1.5)
+	var up: Vector3 = (on.call(VAN - side_on) - on.call(VAN + side_on)).cross(front - back).normalized()
+	if up.y < 0:
+		up = -up
+	van.basis = Basis.looking_at(-(front - back).slide(up).normalized(), up)  # sat on the slope
+	van.position = (front + back) / 2 - up * 0.07
+	Vehicle.build(van, Vehicle.VAN, Color("7d8285"))
+	# Reflective squares along the side, which throw a camera's own light straight back.
+	for k in 9:
+		for x: float in [-0.96, 0.96]:
+			var square := Shapes.box(van, Vector3(0.02, 0.2, 0.42), Vector3(x * 1.04, 0.93 + 0.1 * (k % 2), -1.85 + k * 0.45), _glowing(Color("f4f7d0") if k % 2 == 0 else Color("6d7a4a")), 0.0)
+			square.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for z: float in [-1.9, 0.6]:
+		Shapes.box(van, Vector3(1.3, 0.08, 0.3), Vector3(0, 2.33, z), Color("23262b"), 0.03)
+	for side: float in [-0.45, 0.45]:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color("2a6bff")
+		lamp.omni_range = 26.0
+		lamp.position = Vector3(side, 2.44, -1.9)  # at the back, to be seen from behind
+		var lens := Shapes.box(lamp, Vector3(0.34, 0.16, 0.24), Vector3.ZERO, _glowing(Color("8fb4ff")), 0.05)
+		lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		van.add_child(lamp)
+		var flash := lamp.create_tween().set_loops()
+		flash.tween_callback(lens.show)
+		flash.tween_property(lamp, "light_energy", 6.0, 0.12).from(0.6)
+		flash.tween_property(lamp, "light_energy", 0.6, 0.25)
+		flash.tween_callback(lens.hide)
+		flash.tween_interval(0.15 + side * 0.2)
+	return van
+
+
+func _glowing(color: Color) -> StandardMaterial3D:
+	var look := StandardMaterial3D.new()
+	look.albedo_color = color
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return look
 
 
 func _report(service: String, outcome: String, body: Node3D = null) -> void:

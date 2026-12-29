@@ -15,9 +15,9 @@ const SOLIDS := {
 	"bark_oak": {"mossy": 1.0, "bumps": true}, "bark_beech": {"mossy": 0.75, "bumps": true}, "bark_rough": {"mossy": 0.85, "bumps": true}, "bark_birch": {"mossy": 0.62, "tint": Vector3(0.76, 0.75, 0.7)},
 	"rock": {"mossy": 0.95, "bumps": true}, "stone": {"mossy": 0.6, "bumps": true, "rough": 0.7}, "stump_1": {"mossy": 0.9, "bumps": true}, "stump_2": {"mossy": 0.9, "bumps": true},
 	"log_1": {"mossy": 0.8, "bumps": true}, "log_2": {"mossy": 1.0, "bumps": true}, "branch": {"mossy": 0.5}, "hearth": {"bumps": true},
-	"timber": {"mossy": 0.55}, "board": {"rough": 0.5, "tint": Vector3(0.6, 0.6, 0.6)}, "tent": {"rough": 0.75}, "rope": {"picture": "timber", "tint": Vector3(1.6, 0.8, 0.3)},
+	"timber": {"mossy": 0.55}, "board": {"rough": 0.5, "tint": Vector3(0.6, 0.6, 0.6)}, "tent": {"rough": 0.75, "crumple": 1.0}, "rope": {"picture": "timber", "tint": Vector3(1.6, 0.8, 0.3)},
 }
-const LEAVES := {"twigs": {}, "twigs_birch": {}, "copper": {"rough": 0.8}, "holly": {"rough": 0.42}, "ivy": {"rough": 0.5}, "bracken": {"buried": 0.08}, "fern": {"rough": 0.7}, "leaves": {"rough": 0.75, "buried": 0.09}, "grass": {"wide": 64.0, "edge": 0.0}}
+const LEAVES := {"twigs": {}, "twigs_birch": {}, "copper": {"rough": 0.8}, "holly": {"rough": 0.42}, "ivy": {"rough": 0.5}, "bracken": {"buried": 0.08}, "fern": {"rough": 0.7}, "leaves": {"rough": 0.75, "buried": 0.09, "patchy": 1.0}, "grass": {"wide": 64.0, "edge": 0.0}}
 const FLOOR := ["litter", "litter_bumps", "mould", "mould_bumps", "mud", "mud_bumps", "moss", "pebbles", "pebbles_bumps"]
 ## How high up the tower its floor is, and half as wide as people can walk on it.
 const DECK := 4.6

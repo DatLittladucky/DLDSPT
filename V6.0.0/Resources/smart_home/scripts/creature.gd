@@ -22,6 +22,7 @@ var _way: PackedVector3Array = []
 var _look_again := 0.0
 var _slips_away := false
 var _struck := 0
+var _gone := 0.0  # how long before it shows itself again
 
 
 func _ready() -> void:
@@ -29,6 +30,8 @@ func _ready() -> void:
 	_body = Body.new()
 	add_child(_body)
 	_body.build()
+	add_to_group("shy")
+	add_to_group("blurs")
 
 
 func summon(home: Node3D) -> void:
@@ -36,6 +39,7 @@ func summon(home: Node3D) -> void:
 	_body.ground = home.ground
 	_awake = true
 	visible = true
+	_gone = 0.0
 	_struck = 0
 	_prey = null
 	_way = []
@@ -59,8 +63,30 @@ func _among_trees(near: Vector3, closest: float, furthest: float) -> Vector3:
 	if hiding.is_empty():
 		return _home.navigation.closest(near, Navigation.PERSON)
 	var tree: Vector3 = hiding.pick_random()
-	var behind := Vector2(tree.x - near.x, tree.y - near.z).normalized() * (tree.z + 0.5)
-	return _home.navigation.closest(Vector3(tree.x + behind.x, 0, tree.y + behind.y), Navigation.PERSON)
+	# Behind it as the nearest camera sees it, and a little to one side, so that a limb or half a head shows.
+	var eye := Vector2.INF
+	for camera: Array in _home.CAMERAS.values():
+		var post := Vector2(camera[0].x, camera[0].z)
+		if post.distance_to(Vector2(tree.x, tree.y)) < eye.distance_to(Vector2(tree.x, tree.y)):
+			eye = post
+	var away := (Vector2(tree.x, tree.y) - eye).normalized()
+	var spot := Vector2(tree.x, tree.y) + away * (tree.z + 0.35) + away.orthogonal() * tree.z * (0.9 if randf() < 0.5 else -0.9)
+	return _home.navigation.closest(Vector3(spot.x, 0, spot.y), Navigation.PERSON)
+
+
+## A camera has just had a look. What it saw is not there for the next one.
+func photographed(camera: Node3D) -> void:
+	if not _awake or not visible or _prey != null or not camera.sees(global_position):
+		return
+	visible = false
+	_gone = randf_range(6, 18)
+	for attempt in 12:
+		var place := _among_trees(global_position, 6.0, 24.0)
+		if not camera.sees(place) and not _is_watched(place):
+			_put(place)
+			break
+	_way = []
+	_body.walking = 0.0
 
 
 func _go(to: Vector3) -> void:
@@ -73,6 +99,10 @@ func _physics_process(delta: float) -> void:
 	if _home.outdoors.daylight() > 0.25:
 		_awake = false
 		visible = false
+		return
+	if _gone > 0.0:
+		_gone -= delta
+		visible = _gone <= 0.0
 		return
 	if _prey != null and (not is_instance_valid(_prey) or _prey.is_queued_for_deletion() or _home.is_up(_prey) or _is_watched(_prey.global_position) or not is_far_enough_in(_prey.global_position)):
 		_prey = null

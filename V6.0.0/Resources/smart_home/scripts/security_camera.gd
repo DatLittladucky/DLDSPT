@@ -187,12 +187,25 @@ func _point() -> void:
 	_head.rotation_degrees.x = _aim.y
 
 
+## Whether somebody of ordinary height standing there would show in the picture, at least in part.
+func sees(place: Vector3) -> bool:
+	_aim_eye()
+	var space := _eye.get_world_3d().direct_space_state
+	return [1.9, 1.2, 0.5].any(func(high: float) -> bool:
+		var point := place + Vector3.UP * high
+		return _eye.is_position_in_frustum(point) and space.intersect_ray(PhysicsRayQueryParameters3D.create(_eye.global_position, point, Layers.STRUCTURE | Layers.DOORS)).is_empty())
+
+
 ## Who is walking about where this camera can see them.
 func movers() -> Array:
 	_aim_eye()
 	var space := _eye.get_world_3d().direct_space_state
-	return get_tree().get_nodes_in_group("living").filter(func(being: Node3D) -> bool:
-		var middle := being.global_position + Vector3.UP * (0.9 if being.is_person() else 0.25)
+	var about := get_tree().get_nodes_in_group("living") + get_tree().get_nodes_in_group("blurs")
+	return about.filter(func(being: Node3D) -> bool:
+		if not being.visible:
+			return false
+		var upright: bool = not being.has_method("is_person") or being.is_person()
+		var middle := being.global_position + Vector3.UP * (0.9 if upright else 0.25)
 		if being._body.walking <= 0.05 or not _eye.is_position_in_frustum(middle):
 			return false
 		return space.intersect_ray(PhysicsRayQueryParameters3D.create(_eye.global_position, middle, Layers.STRUCTURE | Layers.DOORS)).is_empty())
@@ -268,6 +281,7 @@ func snapshot(mode: String) -> Dictionary:
 	_recording.albedo_color = Color("2f6fff")
 	_recording.emission = Color("2f6fff")
 	_busy = false
+	get_tree().call_group.call_deferred("shy", "photographed", self)
 	return {"image": image, "night_vision": night, "moving": not moving.is_empty()}
 
 

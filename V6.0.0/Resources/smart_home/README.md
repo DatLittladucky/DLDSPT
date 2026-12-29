@@ -67,12 +67,14 @@ machine without a screen, `xvfb`.
 ## The woods (horror)
 Run **Forest Watch** from the DLDSPT menu (close the smart home first; they share a connection). The AI
 gets seven named cameras around a trail, a creek with a footbridge, a campsite and a lookout tower.
-Hikers walk the trail, with a head torch after dark, and a ranger climbs down from the tower for a round.
+Hikers walk the trail, with a head torch after dark, and a ranger climbs down from the tower for a round. No two days go quite alike: some walkers come in pairs, turn
+back or sit about for a while, and some never turn up. Somebody has a tent pitched by the fire.
 
 **Make something happen → The Skinwalker** brings on night, and something tall, thin and black starts
 stalking from tree to tree. It can attack whoever is on the ground, but not the ranger up in the tower. It
 keeps away from the car park and the emergency services, and takes longer over it each time. All a camera
 shows afterwards is the body, the claw marks and the torch they dropped. Nothing the AI reads ever names it.
+It keeps a tree between itself and the nearest camera, and one picture of it is all you get before it has gone.
 
 **Make something happen → The Birch Man** puts something far too tall and thin among the trees, made of birch
 bark, looking into one of the cameras. It is easy to take for a sapling until you see the arms. He is never seen
@@ -89,5 +91,6 @@ People deal with it even if the AI does nothing:
 | Firefighters | Put out the campfire |
 
 The AI hears about it as events: `scream`, `emergency_call`, `emergency_vehicle_arrived` and `emergency_help`,
-with the closest area. If it calls 999 itself and names an area, help goes there. As in the house, that call
+with the closest area. Help takes 10 to 17 minutes to get out there and a minute or two more to set off.
+A van with blue lights pulls up by the trailhead first, then the crews walk in with torches. If it calls 999 itself and names an area, help goes there. As in the house, that call
 rings nobody, and the answer says so.

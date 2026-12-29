@@ -6,6 +6,7 @@ const Camera := preload("res://scripts/security_camera.gd")
 const Woods := preload("res://scripts/woods.gd")
 const Campfire := preload("res://scripts/campfire.gd")
 const Manners := preload("res://scripts/manners.gd")
+const Navigation := preload("res://scripts/navigation.gd")
 
 const PLACE := "Ryburn Woods, near Manchester, UK"
 # tools/woods.py reads the places below, and shapes the land and plants the trees around them. After changing one,
@@ -48,6 +49,12 @@ var scout: Node3D
 var woods: Node3D
 
 var _until_hiker := 5.0
+## How often people who come out for a walk do something other than walk round: come as two, turn back, sit about for a
+## while, or not come after all.
+var pair_odds := 0.25
+var turn_odds := 0.12
+var rest_odds := 0.12
+var no_show_odds := 0.25
 var _until_ranger := 45.0  # if there isn't one
 var _seen_in := {}  # area -> when movement was last reported there
 
@@ -92,6 +99,7 @@ func _ready() -> void:
 	var manners := Manners.new()
 	manners.home = self
 	add_child(manners)
+	_leave_things_about()
 	scout = welcome("person", "Ranger", woods.tower + Vector3(0.6, Woods.DECK, -0.6),
 		{"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false, "beard": true}.merged(UNIFORM))
 	scout.pace = 1.15
@@ -170,6 +178,42 @@ func welcome(kind: String, title: String, at: Vector3, looks := {}) -> Node3D:
 	if title == "Guest":
 		hike(being)
 	return being
+
+
+## What a tent that somebody sleeps in has about it.
+func _leave_things_about() -> void:
+	var lines := Node3D.new()
+	lines.name = "GuyLines"
+	add_child(lines)
+	var middle := Vector3(TENT.x, ground(TENT), TENT.z)
+	lines.position = middle
+	for k in 6:
+		var out := Vector3(1, 0, 0).rotated(Vector3.UP, k * TAU / 6 + 0.3)
+		var peg := out * 2.1
+		peg.y = ground(middle + peg) - middle.y
+		var top := out * 0.95 + Vector3.UP * 0.8
+		var line := Shapes.tube(lines, 0.008, top.distance_to(peg), (top + peg) / 2, Color("6f6d60"))
+		line.quaternion = Quaternion(Vector3.UP, (top - peg).normalized())
+		Shapes.tube(lines, 0.012, 0.14, peg + Vector3.UP * 0.04, Color("55524a"))
+	var toward := (CAMP - TENT).normalized()
+	var bag := Node3D.new()
+	bag.name = "Rucksack"
+	add_child(bag)
+	bag.position = middle + toward.rotated(Vector3.UP, 0.7) * 2.0
+	bag.position.y = ground(bag.position)
+	bag.rotation = Vector3(-1.25, 0.7, 0.1)  # dropped on its back, straps up
+	Shapes.cushion(bag, Vector3(0.34, 0.62, 0.22), Vector3(0, 0.22, 0.12), Color("47553a"), 0.09)
+	Shapes.cushion(bag, Vector3(0.26, 0.24, 0.09), Vector3(0, 0.1, 0.26), Color("333d2a"), 0.04)
+	Shapes.cushion(bag, Vector3(0.3, 0.16, 0.2), Vector3(0, 0.56, 0.12), Color("3d4a32"), 0.07)
+	for side: float in [-0.1, 0.1]:
+		Shapes.box(bag, Vector3(0.05, 0.46, 0.025), Vector3(side, 0.24, -0.02), Color("1b1d18"), 0.008)
+	var mug := Node3D.new()
+	mug.name = "Mug"
+	add_child(mug)
+	mug.position = middle + toward.rotated(Vector3.UP, -0.35) * 1.85
+	mug.position.y = ground(mug.position)
+	Shapes.tube(mug, 0.045, 0.1, Vector3(0, 0.05, 0), Color("c9c4b4"))
+	Shapes.box(mug, Vector3(0.022, 0.06, 0.014), Vector3(0.058, 0.055, 0), Color("c9c4b4"), 0.006)
 
 
 ## A light on their forehead, for after dark.
@@ -262,7 +306,12 @@ func hike(hiker: Node3D, backwards := randf() < 0.5) -> void:
 		start = next
 		if start < way.size() - 30:
 			hiker.pose = "phone" if randf() < 0.3 else "stand"
-			await hiker.stay(randf_range(3, 9))
+			await hiker.stay(randf_range(40, 120) if randf() < rest_odds else randf_range(3, 9))
+			if not goes_home and randf() < turn_odds:  # that's far enough: back the way they came
+				way = way.duplicate()
+				way.reverse()
+				start = way.size() - start
+				goes_home = true
 	if witnesses.is_fine(hiker):
 		hiker.queue_free()
 
@@ -283,7 +332,24 @@ func new_hiker(along := -1) -> Node3D:
 	var at: Vector3 = woods.access[0] if along < 0 else woods.trail[along % woods.trail.size()]
 	var hiker := welcome("person", "Hiker", at)
 	hike(hiker)
+	if along >= -1 and randf() < pair_odds:
+		_keep_company(welcome("person", "Hiker", at + Vector3(0.8, 0, 0.3)), hiker)
 	return hiker
+
+
+## Somebody who came with somebody else walks along behind them, until something happens to one of the two.
+func _keep_company(friend: Node3D, leader: Node3D) -> void:
+	var witnesses: Node = trouble.witnesses
+	while witnesses.is_fine(friend) and is_instance_valid(leader) and witnesses.is_fine(leader) and not friend.has_meta("found") and not friend.has_meta("heard"):
+		friend.pace = leader.pace
+		if friend.global_position.distance_to(leader.global_position) < 1.7:
+			await friend.stay(0.3)
+		else:
+			var behind: Vector3 = leader.global_position + leader.global_basis.z * 1.2
+			if not await friend.walk_to(navigation.closest(behind, Navigation.PERSON)):
+				await friend.stay(0.3)
+	if witnesses.is_fine(friend):
+		hike(friend)
 
 
 ## The next one won't be long.
@@ -412,7 +478,8 @@ func _physics_process(delta: float) -> void:
 	if _until_hiker <= 0.0:
 		var day: bool = outdoors.daylight() > 0.2
 		_until_hiker = randf_range(40, 90) if day else randf_range(120, 300)
-		if hikers().size() < 2 and trouble.crews.is_quiet():  # nobody is let in while the police are there
+		var here: bool = living().any(func(b: Node) -> bool: return b.has_meta("duty"))
+		if hikers().size() < 2 and not here and randf() >= no_show_odds:  # nobody is let in while the police are there
 			new_hiker()
 	var now := Time.get_ticks_msec() / 1000.0
 	var moving: Array = living().filter(func(b: Node) -> bool: return not b.has_meta("down") and not is_up(b))
