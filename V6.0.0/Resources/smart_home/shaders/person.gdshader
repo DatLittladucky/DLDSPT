@@ -81,7 +81,8 @@ void fragment() {
 		color = mix(color, gloves.rgb * (0.8 + 0.4 * fract(UV.x * 90.0)), step(UV2.y, 0.99) * step(0.13, abs(UV2.x)));
 	}
 	if ((CAMERA_VISIBLE_LAYERS & SEES_INFRARED) != 0u) {
-		color = mix(as_lit(color, pale, CAMERA_VISIBLE_LAYERS), vec3(1.0), band);  // straight back at the camera
+		// Whoever lies hurt is picked out a little more from the ground they are lying on.
+		color = mix(min(as_lit(color, pale, CAMERA_VISIBLE_LAYERS) * mix(1.0, 1.35, torn), vec3(0.9)), vec3(1.0), band);  // straight back at the camera
 		EMISSION = vec3(0.6) * band;
 	}
 	float wetness = 0.0;
