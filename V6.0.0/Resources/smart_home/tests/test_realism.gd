@@ -28,8 +28,41 @@ func test_help_takes_a_quarter_of_an_hour_and_its_blue_lights_come_first() -> vo
 	await seconds(4.0)
 	check(crews.beacons.visible, "no blue lights")
 	check(_crew().is_empty(), "they set off before the lights showed")
-	await seconds(5.0)
-	equal(_crew().size(), 2, "the crew")
+	await until(func() -> bool: return _crew().size() == 2, 30, "the crew")
+
+
+func _from_van(at: Vector3) -> float:
+	var van: Vector3 = home.trouble.crews.VAN
+	return Vector2(at.x - van.x, at.z - van.z).length()
+
+
+func test_the_van_drives_in_and_the_crew_get_out_of_it() -> void:
+	var crews: Node = home.trouble.crews
+	crews.response = Vector2(2, 2)
+	crews.kit_up = Vector2(1, 1)
+	home.trouble.send_help("fire", "at the campsite")
+	await seconds(3.0)
+	check(crews.beacons.visible and _from_van(crews.beacons.global_position) > 10.0, "it was there all at once")
+	var before: Vector3 = crews.beacons.global_position
+	await seconds(1.0)
+	var moved: float = crews.beacons.global_position.distance_to(before)
+	check(moved > 1.0 and moved < 9.0, "it went %.1f m in a second" % moved)
+	check(_crew().is_empty(), "somebody got out of a moving van")
+	await until(func() -> bool: return _crew().size() == 2, 30, "them getting out")
+	check(_from_van(crews.beacons.global_position) < 1.0, "it hadn't parked")
+	for who: Node3D in _crew():
+		check(_from_van(who.global_position) < 8.0, "they turned up %.0f m from it" % _from_van(who.global_position))
+	var crew := _crew()
+	var last := [Vector3.ZERO, Vector3.ZERO]
+	await until(func() -> bool:
+		for i in 2:
+			if is_instance_valid(crew[i]):
+				last[i] = crew[i].global_position
+		return _crew().is_empty(), 400, "them leaving")
+	for at: Vector3 in last:
+		check(_from_van(at) < 6.0, "they vanished %.0f m from the van" % _from_van(at))
+	await until(func() -> bool: return not crews.beacons.visible, 30, "the van going")
+	check(_from_van(crews.beacons.global_position) > 10.0, "it disappeared where it stood")
 
 
 func test_a_picture_of_it_is_the_last_one_it_is_in() -> void:

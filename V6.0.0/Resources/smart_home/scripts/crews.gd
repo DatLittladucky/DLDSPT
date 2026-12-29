@@ -27,9 +27,13 @@ var _out := {}
 ## Seconds from the call until a vehicle gets out here, and from then until its crew sets off on foot.
 var response := Vector2(600, 1020)
 var kit_up := Vector2(45, 110)
-var beacons: Node3D  # the blue lights, out by the car park
+var beacons: Node3D  # the van with the blue lights
+var _track := Curve3D.new()  # the way the van comes, up the track to where it stops
+var _along := 0.0  # how far along that it is
+var _lit: Array[Node3D] = []  # its headlights, which are only on while it is moving
 var _parked := 0
 const VAN := Vector3(-23.3, 0, 17.0)
+const LONG := 1.5  # from the middle of the van to either axle, more or less
 var _screams: Array[Vector3] = []  # that nobody has gone to see about since the police came
 
 
@@ -87,14 +91,19 @@ func hear(at: Vector3) -> void:
 func _attend(service: String) -> void:
 	await get_tree().create_timer(randf_range(response.x, response.y), false, true).timeout
 	_park(1)
+	while _along < _stop():
+		await get_tree().physics_frame
 	await get_tree().create_timer(randf_range(kit_up.x, kit_up.y), false, true).timeout
-	while is_near(home.woods.access[0], 9.0):  # one crew at a time on the way in from the car park
+	var access: Array = home.woods.access
+	for wait in 20:  # one crew at a time gets out, but nobody waits for one that is standing about
+		if not is_near(access[-1], 3.0):
+			break
 		await get_tree().create_timer(1.0, false, true).timeout
 	home.report("emergency_vehicle_arrived", {"service": service}, true)
 	var looks: Dictionary = Town.SERVICES[service]
 	var crew: Array[Node3D] = []
 	for i in 2:
-		var helper: Node3D = home.welcome("person", looks.who, home.woods.access[BEHIND * (1 - i)], home.stranger(looks.wears))
+		var helper: Node3D = home.welcome("person", looks.who, access[-1 - BEHIND * i], home.stranger(looks.wears))
 		helper.set_meta("crew", true)
 		helper.set_meta("duty", service)
 		helper.pace = HURRY
@@ -111,27 +120,74 @@ func _attend(service: String) -> void:
 		tell(service, _next())  # somebody was found just as they left
 
 
-## A van pulls up at the end of the track with its lights going, half in the trailhead camera's picture.
+## A van comes up the track with its lights going and stops half in the trailhead camera's picture. When nobody is left
+## who came in it, it backs out the way it came.
 func _park(change: int) -> void:
 	_parked += change
 	if beacons == null:
+		for point: Vector3 in home.woods.access:
+			_track.add_point(point)
+		var on: Vector3 = (VAN - home.woods.access[-1]) * Vector3(1, 0, 1)
+		_track.add_point(VAN)
+		_track.add_point(VAN + on.normalized() * LONG)
 		beacons = _van()
-	beacons.visible = _parked > 0
+		_stand()
+	beacons.visible = _parked > 0 or _along > 0.0
+
+
+## How far along the track the middle of the van is once it has stopped.
+func _stop() -> float:
+	return _track.get_baked_length() - LONG
+
+
+func _physics_process(delta: float) -> void:
+	if beacons == null:
+		return
+	var goal := _stop() if _parked > 0 else 0.0
+	for lamp in _lit:
+		lamp.visible = _along != goal
+	if _along == goal:
+		beacons.visible = _parked > 0
+		return
+	var slowing := clampf(absf(goal - _along) * 0.7, 1.0, 5.0)
+	_along = move_toward(_along, goal, slowing * delta)
+	beacons.visible = true
+	_stand()
+
+
+## Puts the van where it has got to, sat on the slope.
+func _stand() -> void:
+	var here := _track.sample_baked(_along)
+	var nose := (_track.sample_baked(_along + LONG) - _track.sample_baked(_along - LONG)) * Vector3(1, 0, 1)
+	nose = nose.normalized()
+	var side_on := nose.cross(Vector3.UP)
+	var on := func(at: Vector3) -> Vector3: return Vector3(at.x, home.ground(at), at.z)
+	var front: Vector3 = on.call(here + nose * LONG)
+	var back: Vector3 = on.call(here - nose * LONG)
+	var up: Vector3 = (on.call(here - side_on) - on.call(here + side_on)).cross(front - back).normalized()
+	if up.y < 0:
+		up = -up
+	up = up.lerp(Vector3.UP, 0.6).normalized()  # its springs take up most of a bank
+	beacons.basis = Basis.looking_at(-(front - back).slide(up).normalized(), up)
+	beacons.position = (front + back) / 2 - up * 0.07
 
 
 func _van() -> Node3D:
 	var van := Node3D.new()
 	add_child(van)
-	var nose := Vector3(-4.5, 0, 8.0).normalized()  # up the track, as it came
-	var side_on := nose.cross(Vector3.UP)
-	var on := func(at: Vector3) -> Vector3: return Vector3(at.x, home.ground(at), at.z)
-	var front: Vector3 = on.call(VAN + nose * 1.5)
-	var back: Vector3 = on.call(VAN - nose * 1.5)
-	var up: Vector3 = (on.call(VAN - side_on) - on.call(VAN + side_on)).cross(front - back).normalized()
-	if up.y < 0:
-		up = -up
-	van.basis = Basis.looking_at(-(front - back).slide(up).normalized(), up)  # sat on the slope
-	van.position = (front + back) / 2 - up * 0.07
+	_lit.clear()
+	for x: float in [-0.62, 0.62]:
+		var beam := SpotLight3D.new()
+		beam.position = Vector3(x, 0.95, 2.5)
+		beam.rotation = Vector3(-0.08, PI, 0)
+		beam.spot_range = 30.0
+		beam.spot_angle = 28.0
+		beam.light_energy = 5.0
+		beam.light_color = Color("fff0d0")
+		van.add_child(beam)
+		var lens := Shapes.box(van, Vector3(0.24, 0.11, 0.04), Vector3(x, 0.95, 2.47), _glowing(Color("fffbe8")), 0.02)
+		lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lit.append_array([beam, lens])
 	Vehicle.build(van, Vehicle.VAN, Color("7d8285"))
 	# Reflective squares along the side, which throw a camera's own light straight back.
 	for k in 9:
@@ -203,12 +259,18 @@ func _walk(who: Node3D, way: Array) -> void:
 	await who.walk_along(PackedVector3Array(way))
 
 
-## Back to the car, from wherever they are.
+## The way out, only as far as where they got out.
+func _to_the_van(from: Vector3) -> Array:
+	var out: Array = home.woods.way_out(from)
+	return out.slice(0, out.size() - home.woods.access.size() + 1)
+
+
+## Back to the van, from wherever they are.
 func _leave(who: Node3D, after: float) -> void:
 	await who.stay(after)
-	var out: Array = home.woods.way_out(who.global_position)
+	var out := _to_the_van(who.global_position)
 	await _search(who, _between(who.global_position, out[0]) + out)
-	who.queue_free()
+	who.queue_free()  # got in
 
 
 ## The first walks, and the second comes along behind it like a trailer, always as far away.
@@ -300,7 +362,8 @@ func _look_after(who: Node3D) -> void:
 		body.set_meta("guarded", true)
 		if not is_near(body.global_position, witnesses.COMING, "ambulance"):
 			await witnesses.go_and_see(who, body, false)
-			await _radio(who)
+			if not is_near(body.global_position, witnesses.COMING, "ambulance"):
+				await _radio(who)
 	if witnesses.matters(who, body):
 		if not body.has_meta("reported"):
 			_report("police", "another_casualty_found", body)
@@ -344,9 +407,9 @@ func _fetch(crew: Array[Node3D]) -> String:
 	stretcher.in_hands(crew)
 	var patient := _next()
 	_is_for(crew, patient)
-	var way: Array = home.woods.way_in(patient.global_position if patient else _out.ambulance.to)
+	var way: Array = home.woods.way_in(patient.global_position if patient else _out.ambulance.to)  # long enough to measure back along
 	var place := _alongside(patient) if patient else _on_the_ground(way[-6], (way[-8] - way[-5]).normalized())
-	var ends := await _bring(stretcher, crew, way.slice(BEHIND + 1), place)
+	var ends := await _bring(stretcher, crew, way.slice(home.woods.access.size() - 1), place)
 	if not (is_instance_valid(patient) and patient.has_meta("down")):
 		await _at_once([_look_round.bind(crew[0], place.origin, 1.0), _look_round.bind(crew[1], place.origin, -1.0)])
 		patient = _next()
@@ -366,7 +429,7 @@ func _fetch(crew: Array[Node3D]) -> String:
 	await _lift(stretcher, ends, place)
 	for medic in crew:
 		medic.pace = CAREFULLY if patient else HURRY
-	var out: Array = home.woods.way_out(place.origin)
+	var out := _to_the_van(place.origin)
 	var further: Vector3 = out[mini(8, out.size() - 1)]
 	if ends[1].global_position.distance_to(further) < ends[0].global_position.distance_to(further):
 		ends.reverse()
@@ -477,8 +540,8 @@ func _help_from_police(crew: Array[Node3D]) -> String:
 	_screams.clear()
 	var body := _next()
 	var to: Vector3 = body.global_position if body else _out.police.to
-	var way: Array = home.woods.way_in(to).slice(BEHIND + 1)
-	await _one_behind_the_other(crew[0], crew[1], way.slice(0, -8))
+	var way: Array = home.woods.way_in(to).slice(home.woods.access.size() - 1)
+	await _one_behind_the_other(crew[0], crew[1], way.slice(0, maxi(1, way.size() - 8)))
 	var there: int = home.woods.closest(to)
 	var many: int = home.woods.trail.size()
 	var onwards := -1 if there > many / 2 else 1
@@ -564,7 +627,7 @@ func _by_way_of(way: Array, places: Array) -> Array:
 
 func _help_from_fire(crew: Array[Node3D]) -> String:
 	var fire: Node3D = home.get_node("Campfire")
-	await _one_behind_the_other(crew[0], crew[1], home.woods.way_in(fire.global_position).slice(BEHIND + 1))
+	await _one_behind_the_other(crew[0], crew[1], home.woods.way_in(fire.global_position).slice(home.woods.access.size() - 1))
 	await _at_once(crew.map(func(helper: Node3D) -> Callable:
 		return _walk.bind(helper, _between(helper.global_position, fire.global_position + Vector3(1.2 if helper == crew[0] else -1.2, 0, 1.0)))))
 	for helper in crew:

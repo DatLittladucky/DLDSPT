@@ -172,7 +172,15 @@ func go_and_see(who: Node3D, body: Variant, shocked := true) -> void:
 	if matters(who, body):
 		who.face(body._body.where("chest"))
 		who.pose = "kneel"
-		await who.stay(randf_range(3, 6))
+		for moment in randi_range(6, 12):
+			if _wanted_elsewhere(who, body):
+				break
+			await who.stay(0.5)
+
+
+## An officer gets up out of the paramedics' way as soon as those are there.
+func _wanted_elsewhere(who: Node3D, body: Variant) -> bool:
+	return is_instance_valid(body) and who.get_meta("duty", "") == "police" and get_parent().crews.is_near(body.global_position, 5.0, "ambulance")
 
 
 func _is_dangerous(body: Variant) -> bool:

@@ -273,7 +273,7 @@ func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void
 					for side: String in ["left", "right"]:
 						var hand: Vector3 = stretcher.to_local(bearer._body.where("wrist_" + side))
 						off += int(absf(absf(hand.x) - 0.27) > 0.12 or absf(hand.y - 0.1) > 0.12)
-		check(held > 600, "they only carried it for %d moments" % held)
+		check(held > 300, "they only carried it for %d moments" % held)  # from the trail to the van
 		check(off < held * 0.05, "in %d of %d moments a hand isn't at its handle" % [off, held])
 		check(crooked < held * 0.02, "in %d of %d moments somebody faces away from the handles" % [crooked, held])
 		equal(through, 0, "moments with somebody standing in it")

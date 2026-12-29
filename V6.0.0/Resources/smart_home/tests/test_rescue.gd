@@ -464,7 +464,7 @@ func test_an_officer_who_is_carried_off_still_walks_out() -> void:
 		if not is_instance_valid(officer) or officer.is_queued_for_deletion():
 			break
 		last = officer.global_position
-	check(last.distance_to(home.woods.access[0]) < 2.0, "they vanished %.0f m from the car park" % last.distance_to(home.woods.access[0]))
+	check(last.distance_to(home.woods.access[-1]) < 2.0, "they vanished %.0f m from their van" % last.distance_to(home.woods.access[-1]))
 
 
 func test_whoever_they_have_found_cant_be_taken_away_from_them() -> void:

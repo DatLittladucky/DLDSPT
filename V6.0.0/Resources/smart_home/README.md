@@ -92,5 +92,6 @@ People deal with it even if the AI does nothing:
 
 The AI hears about it as events: `scream`, `emergency_call`, `emergency_vehicle_arrived` and `emergency_help`,
 with the closest area. Help takes 10 to 17 minutes to get out there and a minute or two more to set off.
-A van with blue lights pulls up by the trailhead first, then the crews walk in with torches. If it calls 999 itself and names an area, help goes there. As in the house, that call
+A van with blue lights drives up to the trailhead first, the crew gets out of it with torches, and it backs out
+again once they have all got back in. If it calls 999 itself and names an area, help goes there. As in the house, that call
 rings nobody, and the answer says so.
