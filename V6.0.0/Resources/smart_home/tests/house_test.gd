@@ -14,9 +14,14 @@ func prepare() -> void:
 	await seconds(0.2)
 
 
-func _open() -> Node3D:
-	var house: Node3D = load("res://scenes/main.tscn").instantiate()
+func _open(scene := "main") -> Node3D:
+	var house: Node3D = load("res://scenes/%s.tscn" % scene).instantiate()
 	add_child(house)
+	if scene == "forest":  # nobody has all evening, and most tests want people who do as expected
+		house.trouble.crews.response = Vector2(20, 40)
+		house.trouble.crews.kit_up = Vector2.ZERO
+		for odds: String in ["pair_odds", "turn_odds", "rest_odds", "no_show_odds"]:
+			house.set(odds, 0.0)
 	house.happened.connect(func(event: String, data: Dictionary, alert: bool) -> void:
 		heard.append({"event": event, "data": data, "alert": alert}))
 	return house

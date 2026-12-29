@@ -3,10 +3,7 @@ extends "res://tests/house_test.gd"
 
 
 func prepare() -> void:
-	home = load("res://scenes/forest.tscn").instantiate()
-	add_child(home)
-	home.happened.connect(func(event: String, data: Dictionary, alert: bool) -> void:
-		heard.append({"event": event, "data": data, "alert": alert}))
+	home = _open("forest")
 	await seconds(0.3)
 
 
@@ -45,6 +42,23 @@ func test_it_attacks_and_leaves_somebody_on_the_ground() -> void:
 	for joint: String in ["hips", "head", "chest"]:
 		var at: Vector3 = body._body.where(joint)
 		check(absf(at.y - home.ground(at)) < 0.4, "their %s is %.2f m off the ground" % [joint, at.y - home.ground(at)])
+
+
+func test_whoever_is_attacked_on_the_footbridge_lies_on_its_planks() -> void:
+	var bridge: Dictionary = home.woods.bridge
+	home.trouble.creature._home = home
+	for turn in [0.0, PI]:
+		var hiker: Node3D = home.welcome("person", "Hiker", Vector3(bridge.at[0], 0, bridge.at[1]))
+		hiker.rotation.y = atan2(-bridge.way[0], -bridge.way[1]) + turn
+		await seconds(0.1)
+		check(hiker.global_position.y > home.woods.height(hiker.global_position) + 0.3, "they aren't on the bridge")
+		home.trouble.creature._strike(hiker)
+		await seconds(2.0)
+		for joint: String in ["hips", "head", "chest"]:
+			var at: Vector3 = hiker._body.where(joint)
+			var above: float = at.y - bridge.deck
+			check(above > 0.0 and above < 0.4, "their %s is %.2f m above the planks" % [joint, above])
+		hiker.free()
 
 
 func test_nothing_the_ai_reads_gives_the_name_away() -> void:
@@ -175,12 +189,20 @@ func _call(service: String) -> Dictionary:
 	return await ask("call_999", {"service": service, "reason": "Somebody is lying on the trail"})
 
 
+## Nobody who would find them first and ring 999 themselves.
+func _nobody_else() -> void:
+	home._until_hiker = INF
+	home._until_ranger = INF
+	for somebody: Node3D in home.living():
+		somebody.free()
+
+
 func test_an_ambulance_comes_for_whoever_was_attacked() -> void:
+	_nobody_else()
 	home.outdoors.set_hour(23.0)
-	home.trouble.creature.summon(home)
+	home.trouble.creature._home = home
 	var hiker: Node3D = home.new_hiker(10)
 	await seconds(0.5)
-	home.trouble.creature.global_position = hiker.global_position + Vector3(1, 0, 0)
 	home.trouble.creature._strike(hiker)
 	var answer := await _call("ambulance")
 	check("no substitute" in answer.note and "999" in answer.note, "it doesn't say that this rings nobody: %s" % answer)
@@ -208,9 +230,11 @@ func test_police_and_firefighters_come_to_the_woods_too() -> void:
 
 
 func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void:
+	_nobody_else()
 	for fall in 2:
 		home.outdoors.set_hour(12.0)
-		var hiker: Node3D = home.new_hiker(12)
+		var hiker: Node3D = home.welcome("person", "Hiker", home.woods.trail[12 + fall * 90])
+		hiker.rotation.y = 0.8 + fall * 2.0  # a random angle now and then makes for an awkward turn
 		await seconds(0.3)
 		home.trouble.creature.summon(home)
 		home.trouble.creature.global_position = hiker.global_position + Vector3(1, 0, 0)
@@ -220,6 +244,7 @@ func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void
 		var off := 0
 		var through := 0
 		var held := 0
+		var crooked := 0  # moments with somebody facing well away from what they're holding
 		var jumps := {}
 		var before := {}
 		for i in 60 * 200:
@@ -236,15 +261,21 @@ func test_a_stretcher_is_carried_by_its_handles_and_nobody_jumps_about() -> void
 				if before.has(what):
 					jumps[what] = maxf(jumps.get(what, 0.0), watched[what].distance_to(before[what]))
 			before = watched
+			if stretcher.bearers.size() == 2 and stretcher._held >= 1.0:
+				for bearer: Node3D in stretcher.bearers:
+					through += int(absf(stretcher.to_local(bearer._body.where("hips")).z) < stretcher.LONG / 2 + 0.05)
 			if stretcher.bearers.size() == 2 and stretcher._held >= 1.0 and stretcher.bearers.all(func(b: Node3D) -> bool: return b._body.walking > 0.05 and b._body._part >= 1.0):
 				held += 1
 				for bearer: Node3D in stretcher.bearers:
+					var facing := Vector2(bearer._body.global_basis.z.x, bearer._body.global_basis.z.z).normalized()
+					var along := Vector2(stretcher.global_basis.z.x, stretcher.global_basis.z.z).normalized()
+					crooked += int(absf(facing.dot(along)) < cos(deg_to_rad(35.0)))
 					for side: String in ["left", "right"]:
 						var hand: Vector3 = stretcher.to_local(bearer._body.where("wrist_" + side))
 						off += int(absf(absf(hand.x) - 0.27) > 0.12 or absf(hand.y - 0.1) > 0.12)
-					through += int(absf(stretcher.to_local(bearer._body.where("hips")).z) < stretcher.LONG / 2 + 0.05)
-		check(held > 600, "they only carried it for %d moments" % held)
-		check(off < held * 0.2, "in %d of %d moments a hand isn't at its handle" % [off, held])
+		check(held > 300, "they only carried it for %d moments" % held)  # from the trail to the van
+		check(off < held * 0.05, "in %d of %d moments a hand isn't at its handle" % [off, held])
+		check(crooked < held * 0.02, "in %d of %d moments somebody faces away from the handles" % [crooked, held])
 		equal(through, 0, "moments with somebody standing in it")
 		for what: String in jumps:
 			check(jumps[what] < 0.12, "%s jumps %.2f m" % [what, jumps[what]])

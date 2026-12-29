@@ -94,6 +94,18 @@ func _volume(mesh: Mesh) -> float:
 	return volume
 
 
+func test_the_car_on_the_drive_is_properly_modelled() -> void:
+	var car: Node3D = home.get_node("Yard/Car")
+	var biggest: MeshInstance3D = car.find_children("*", "MeshInstance3D", true, false)[0]
+	var corners: int = biggest.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+	check(corners > 12000, "the car is only %d corners" % corners)
+	var colours: PackedColorArray = biggest.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var white := 0
+	for colour in colours:
+		white += 1 if colour.get_luminance() > 0.95 else 0
+	check(white < colours.size() / 2, "it has lost its paint")
+
+
 func test_cars_are_not_inside_out() -> void:
 	var car: Node3D = home.get_node("Yard/Car")
 	var biggest: MeshInstance3D = car.find_children("*", "MeshInstance3D", true, false)[0]

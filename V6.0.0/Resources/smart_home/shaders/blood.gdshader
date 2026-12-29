@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode depth_draw_opaque;
 // Soaked ground: a dark patch with a ragged edge and a few spots around it. UV goes from 0 to 1 across it.
 
+#include "infrared.gdshaderinc"
+
 uniform float seed = 0.0;
 
 float speck(vec2 at) {
@@ -22,4 +24,9 @@ void fragment() {
 	ROUGHNESS = mix(0.75, 0.28, deep);
 	SPECULAR = 0.45;
 	ALPHA = deep * 0.93;
+	if ((CAMERA_VISIBLE_LAYERS & SEES_INFRARED) != 0u) {
+		// To an infrared camera it is only wet ground: darker than the rest, with leaves still showing, and not a hole.
+		ALBEDO = mix(vec3(0.13), vec3(0.07), deep);
+		ALPHA = deep * (0.45 + 0.25 * cloud(UV * 31.0));
+	}
 }

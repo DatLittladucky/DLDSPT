@@ -5,6 +5,8 @@ const Room := preload("res://scripts/room.gd")
 const Camera := preload("res://scripts/security_camera.gd")
 const Woods := preload("res://scripts/woods.gd")
 const Campfire := preload("res://scripts/campfire.gd")
+const Manners := preload("res://scripts/manners.gd")
+const Navigation := preload("res://scripts/navigation.gd")
 
 const PLACE := "Ryburn Woods, near Manchester, UK"
 # tools/woods.py reads the places below, and shapes the land and plants the trees around them. After changing one,
@@ -40,11 +42,20 @@ const JUMPERS := ["8c8f94", "2b2e35", "5a3b2e", "6d7357", "b8ab8e", "394a63"]
 const HATS := ["2a2d33", "6b2a2a", "3a4a5e", "8a7a5a", "44503a"]
 const PACKS := ["2f3338", "3d4a34", "7a2a26", "27405a"]
 const HIKING := 1.3
+const UNIFORM := {"shirt": Color("46522f"), "trousers": Color("3a3527"),
+	"extras": {"top": "jacket", "under": Color("2f3338"), "shoes": "leather", "cap": Color("2f3a22")}}
 
 var scout: Node3D
 var woods: Node3D
 
 var _until_hiker := 5.0
+## How often people who come out for a walk do something other than walk round: come as two, turn back, sit about for a
+## while, or not come after all.
+var pair_odds := 0.25
+var turn_odds := 0.12
+var rest_odds := 0.12
+var no_show_odds := 0.25
+var _until_ranger := 45.0  # if there isn't one
 var _seen_in := {}  # area -> when movement was last reported there
 
 
@@ -85,8 +96,12 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	super()
-	scout = welcome("person", "Ranger", woods.tower + Vector3(0.6, Woods.DECK, -0.6), {"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false,
-		"beard": true, "shirt": Color("46522f"), "trousers": Color("3a3527"), "extras": {"top": "jacket", "under": Color("2f3338"), "shoes": "leather", "cap": Color("2f3a22")}})
+	var manners := Manners.new()
+	manners.home = self
+	add_child(manners)
+	_leave_things_about()
+	scout = welcome("person", "Ranger", woods.tower + Vector3(0.6, Woods.DECK, -0.6),
+		{"skin": Color("c99574"), "hair": Color("3b3530"), "long_hair": false, "beard": true}.merged(UNIFORM))
 	scout.pace = 1.15
 	_patrol()
 	if eyes != null:
@@ -107,6 +122,22 @@ func _group(called: String) -> Node3D:
 
 func _on_land(at: Vector3) -> Vector3:
 	return Vector3(at.x, woods.height(at), at.z)
+
+
+## How many metres somewhere is from the middle of an area.
+func far_from(area: String, at: Vector3) -> float:
+	var middle: Vector3 = CAMERAS[area][1]
+	return Vector2(middle.x - at.x, middle.z - at.z).length()
+
+
+## What to say about where something happened: the area it is in, or the closest one.
+func nearby(at: Vector3) -> Dictionary:
+	var area := room_at(at)
+	if area:
+		return {"room": area}
+	var areas := CAMERAS.keys()
+	areas.sort_custom(func(a: String, b: String) -> bool: return far_from(a, at) < far_from(b, at))
+	return {"near": areas[0]}
 
 
 func called() -> String:
@@ -149,6 +180,42 @@ func welcome(kind: String, title: String, at: Vector3, looks := {}) -> Node3D:
 	return being
 
 
+## What a tent that somebody sleeps in has about it.
+func _leave_things_about() -> void:
+	var lines := Node3D.new()
+	lines.name = "GuyLines"
+	add_child(lines)
+	var middle := Vector3(TENT.x, ground(TENT), TENT.z)
+	lines.position = middle
+	for k in 6:
+		var out := Vector3(1, 0, 0).rotated(Vector3.UP, k * TAU / 6 + 0.3)
+		var peg := out * 2.1
+		peg.y = ground(middle + peg) - middle.y
+		var top := out * 0.95 + Vector3.UP * 0.8
+		var line := Shapes.tube(lines, 0.008, top.distance_to(peg), (top + peg) / 2, Color("6f6d60"))
+		line.quaternion = Quaternion(Vector3.UP, (top - peg).normalized())
+		Shapes.tube(lines, 0.012, 0.14, peg + Vector3.UP * 0.04, Color("55524a"))
+	var toward := (CAMP - TENT).normalized()
+	var bag := Node3D.new()
+	bag.name = "Rucksack"
+	add_child(bag)
+	bag.position = middle + toward.rotated(Vector3.UP, 0.7) * 2.0
+	bag.position.y = ground(bag.position)
+	bag.rotation = Vector3(-1.25, 0.7, 0.1)  # dropped on its back, straps up
+	Shapes.cushion(bag, Vector3(0.34, 0.62, 0.22), Vector3(0, 0.22, 0.12), Color("47553a"), 0.09)
+	Shapes.cushion(bag, Vector3(0.26, 0.24, 0.09), Vector3(0, 0.1, 0.26), Color("333d2a"), 0.04)
+	Shapes.cushion(bag, Vector3(0.3, 0.16, 0.2), Vector3(0, 0.56, 0.12), Color("3d4a32"), 0.07)
+	for side: float in [-0.1, 0.1]:
+		Shapes.box(bag, Vector3(0.05, 0.46, 0.025), Vector3(side, 0.24, -0.02), Color("1b1d18"), 0.008)
+	var mug := Node3D.new()
+	mug.name = "Mug"
+	add_child(mug)
+	mug.position = middle + toward.rotated(Vector3.UP, -0.35) * 1.85
+	mug.position.y = ground(mug.position)
+	Shapes.tube(mug, 0.045, 0.1, Vector3(0, 0.05, 0), Color("c9c4b4"))
+	Shapes.box(mug, Vector3(0.022, 0.06, 0.014), Vector3(0.058, 0.055, 0), Color("c9c4b4"), 0.006)
+
+
 ## A light on their forehead, for after dark.
 func _give_torch(being: Node3D) -> void:
 	var torch := SpotLight3D.new()
@@ -171,7 +238,7 @@ func drop_torch(being: Node3D) -> void:
 	for torch: Node3D in being.find_children("Torch", "SpotLight3D", true, false):
 		var at := being.global_position + Vector3(0.9, 0, 0).rotated(Vector3.UP, randf() * TAU)
 		torch.reparent(being)
-		torch.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(at.x, woods.height(at) + 0.07, at.z))
+		torch.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(at.x, ground(at) + 0.07, at.z))
 
 
 ## What to wear for a winter's walk. Most have their coat closed, and in the rain their hood up.
@@ -199,25 +266,65 @@ func _way_round(backwards: bool) -> Array:
 	return woods.access + round_ + out
 
 
-## Joins the trail where it is closest, follows it all the way and leaves.
+## Joins the trail where it is closest, follows it all the way and leaves. Whoever comes across somebody who is hurt
+## helps them, and has had enough after that.
 func hike(hiker: Node3D, backwards := randf() < 0.5) -> void:
+	var witnesses: Node = trouble.witnesses
 	var way := _way_round(backwards)
+	var start := await _join(hiker, way)
+	var goes_home := false
+	while witnesses.is_fine(hiker) and start < way.size():
+		if hiker.has_meta("found"):
+			await witnesses.help(hiker)
+			if witnesses.is_fine(hiker):
+				goes_home = true
+				way = woods.way_out(hiker.global_position)
+				start = await _join(hiker, way)
+			continue
+		if hiker.has_meta("heard"):
+			var at: Vector3 = hiker.get_meta("heard")
+			await witnesses.listen(hiker)
+			if witnesses.is_fine(hiker) and not hiker.has_meta("found") and randf() < witnesses.brave:
+				await witnesses.go_and_look(hiker, at)
+			if witnesses.is_fine(hiker) and not hiker.has_meta("found"):
+				goes_home = true
+				hiker.pace = witnesses.BRISK
+				way = woods.way_out(hiker.global_position)
+				start = await _join(hiker, way)
+			continue
+		if way[start].distance_to(hiker.global_position) > 1.5 and not await hiker.walk_to(way[start]):
+			if witnesses.is_fine(hiker):
+				await hiker.stay(0.5)
+			continue
+		# Every now and then they stop to look at something.
+		var next := way.size() if goes_home else mini(start + randi_range(30, 110), way.size())
+		if not await hiker.walk_along(PackedVector3Array(way.slice(start, next))):
+			if witnesses.is_fine(hiker):
+				start = next - maxi(1, hiker.points_left)
+				await hiker.stay(0.1)
+			continue
+		start = next
+		if start < way.size() - 30:
+			hiker.pose = "phone" if randf() < 0.3 else "stand"
+			await hiker.stay(randf_range(40, 120) if randf() < rest_odds else randf_range(3, 9))
+			if not goes_home and randf() < turn_odds:  # that's far enough: back the way they came
+				way = way.duplicate()
+				way.reverse()
+				start = way.size() - start
+				goes_home = true
+	if witnesses.is_fine(hiker):
+		hiker.queue_free()
+
+
+## Walks to the closest point of a way. Returns which one that is.
+func _join(hiker: Node3D, way: Array) -> int:
 	var start := 0
 	for i in way.size():
 		if way[i].distance_to(hiker.global_position) < way[start].distance_to(hiker.global_position):
 			start = i
 	if way[start].distance_to(hiker.global_position) > 1.0:
 		await hiker.walk_to(way[start])
-	while is_instance_valid(hiker) and not hiker.has_meta("down") and start < way.size():
-		# Every now and then they stop to look at something.
-		var next := mini(start + randi_range(30, 110), way.size())
-		await hiker.walk_along(PackedVector3Array(way.slice(start, next)))
-		start = next
-		if is_instance_valid(hiker) and not hiker.has_meta("down") and start < way.size() - 30:
-			hiker.pose = "phone" if randf() < 0.3 else "stand"
-			await hiker.stay(randf_range(3, 9))
-	if is_instance_valid(hiker) and not hiker.has_meta("down"):
-		hiker.queue_free()
+	return start
 
 
 ## Somebody new, on their way in, or already so many steps along the trail.
@@ -225,7 +332,29 @@ func new_hiker(along := -1) -> Node3D:
 	var at: Vector3 = woods.access[0] if along < 0 else woods.trail[along % woods.trail.size()]
 	var hiker := welcome("person", "Hiker", at)
 	hike(hiker)
+	if along >= -1 and randf() < pair_odds:
+		_keep_company(welcome("person", "Hiker", at + Vector3(0.8, 0, 0.3)), hiker)
 	return hiker
+
+
+## Somebody who came with somebody else walks along behind them, until something happens to one of the two.
+func _keep_company(friend: Node3D, leader: Node3D) -> void:
+	var witnesses: Node = trouble.witnesses
+	while witnesses.is_fine(friend) and is_instance_valid(leader) and witnesses.is_fine(leader) and not friend.has_meta("found") and not friend.has_meta("heard"):
+		friend.pace = leader.pace
+		if friend.global_position.distance_to(leader.global_position) < 1.7:
+			await friend.stay(0.3)
+		else:
+			var behind: Vector3 = leader.global_position + leader.global_basis.z * 1.2
+			if not await friend.walk_to(navigation.closest(behind, Navigation.PERSON)):
+				await friend.stay(0.3)
+	if witnesses.is_fine(friend):
+		hike(friend)
+
+
+## The next one won't be long.
+func somebody_comes() -> void:
+	_until_hiker = minf(_until_hiker, 8.0)
 
 
 ## People out for a walk, not whoever has come to help.
@@ -238,12 +367,49 @@ func is_up(being: Node3D) -> bool:
 	return being.global_position.y - woods.height(being.global_position) > 1.2
 
 
+## Whether there is a ranger, and nothing has come up.
 func _on_duty() -> bool:
-	return is_instance_valid(scout) and not scout.has_meta("down")
+	return trouble.witnesses.is_fine(scout) and not scout.has_meta("found") and not scout.has_meta("heard")
 
 
-## The ranger looks out from the tower, and now and then walks a round and sits by the fire.
+## Somebody else takes over, once it's light.
+func _relieve() -> void:
+	scout = welcome("person", "Ranger", woods.access[0], stranger(UNIFORM))
+	scout.pace = 1.15
+	await scout.walk_along(PackedVector3Array(woods.way_in(_foot_of_the_ladder())))
+	while _on_duty() and not is_up(scout):
+		if await scout.walk_to(_foot_of_the_ladder()):
+			await _climb(true)
+		elif _on_duty():
+			await scout.stay(0.5)
+	_patrol()
+
+
+## The ranger does the rounds, goes to see who screamed, and drops everything for somebody who is hurt.
 func _patrol() -> void:
+	var witnesses: Node = trouble.witnesses
+	while witnesses.is_fine(scout):
+		await _rounds()
+		var at: Vector3 = scout.get_meta("heard", Vector3.INF) if witnesses.is_fine(scout) else Vector3.INF
+		if at != Vector3.INF:
+			await witnesses.listen(scout)
+		if not witnesses.is_fine(scout):
+			return
+		if is_up(scout):
+			await witnesses.watch(scout)
+			await _climb(false)
+		if at != Vector3.INF and _on_duty():
+			await witnesses.go_and_look(scout, at)
+		if witnesses.is_fine(scout) and scout.has_meta("found"):
+			await witnesses.help(scout)
+		if _on_duty():
+			await scout.walk_to(_foot_of_the_ladder())
+		if _on_duty():
+			await _climb(true)
+
+
+## Looks out from the tower, and now and then walks a round and sits by the fire, until something comes up.
+func _rounds() -> void:
 	while _on_duty():
 		for i in randi_range(4, 8):
 			var side := Vector3.FORWARD.rotated(Vector3.UP, randi() % 4 * PI / 2 + randf_range(-0.5, 0.5))
@@ -303,11 +469,17 @@ func _climb(up: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_instance_valid(scout) and outdoors.daylight() > 0.4:
+		_until_ranger -= delta
+		if _until_ranger <= 0.0:
+			_until_ranger = 45.0
+			_relieve()
 	_until_hiker -= delta
 	if _until_hiker <= 0.0:
 		var day: bool = outdoors.daylight() > 0.2
 		_until_hiker = randf_range(40, 90) if day else randf_range(120, 300)
-		if hikers().size() < 2:
+		var here: bool = living().any(func(b: Node) -> bool: return b.has_meta("duty"))
+		if hikers().size() < 2 and not here and randf() >= no_show_odds:  # nobody is let in while the police are there
 			new_hiker()
 	var now := Time.get_ticks_msec() / 1000.0
 	var moving: Array = living().filter(func(b: Node) -> bool: return not b.has_meta("down") and not is_up(b))

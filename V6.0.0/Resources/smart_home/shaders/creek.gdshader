@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 // Shallow water, brown from the peat it comes through. Across it UV.x goes from -1 to 1, along it UV.y is in metres.
 
+#include "infrared.gdshaderinc"
+
 uniform sampler2D ripples : filter_linear_mipmap, repeat_enable;
 global uniform vec3 sky_light;
 global uniform float snow;
@@ -20,4 +22,12 @@ void fragment() {
 	SPECULAR = 0.5;
 	EMISSION = sky_light * (0.03 + 0.62 * glance);
 	ALPHA = clamp(mix(0.72, 0.25, smoothstep(0.45, 1.0, edge)) + glance * 0.5 + quick * 0.2, 0.0, 0.96);
+	if ((CAMERA_VISIBLE_LAYERS & SEES_INFRARED) != 0u) {
+		// A camera's own light shows the stones through it, and comes back off the ripples in broken streaks.
+		float streak = smoothstep(0.12, 0.42, slope.x * 0.8 + slope.y * 0.5);
+		float ragged = texture(ripples, vec2(UV.x * 0.23, UV.y * 0.17)).x;
+		ALBEDO = vec3(0.10);
+		EMISSION = vec3(0.018 + 0.11 * streak + 0.05 * glance);
+		ALPHA = (0.45 + 0.25 * streak) * (1.0 - smoothstep(0.35, 1.0, edge + (ragged - 0.5) * 1.1));
+	}
 }

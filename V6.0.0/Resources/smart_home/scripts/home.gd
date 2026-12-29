@@ -17,9 +17,9 @@ const Dirt := preload("res://scripts/dirt.gd")
 const Living := preload("res://scripts/living.gd")
 const Loose := preload("res://scripts/loose.gd")
 ## Low, as if a cheap chip had to squeeze it through a weak signal.
-const JPEG_QUALITY := 0.35
+const JPEG_QUALITY := 0.6
 ## A camera has no more bandwidth for a picture with movement in it, so it gets blockier.
-const MOVING_JPEG_QUALITY := 0.18
+const MOVING_JPEG_QUALITY := 0.42
 const PATIENCE := 50.0
 const SAVE_EVERY := 5.0
 
@@ -230,8 +230,8 @@ func stranger(wears := {}) -> Dictionary:
 	for attempt in 60:
 		looks = Living.random_looks("person").merged(wears, true)
 		if not People.who(looks.merged(looks.get("extras", {}))) in here:
-			break
-	return looks
+			return looks
+	return People.somebody_else(looks, here)
 
 
 ## Let somebody in: a person, a dog or a cat. `looks` can set any of their colours.
@@ -483,7 +483,7 @@ func _call_999(args: Dictionary) -> Dictionary:
 	if wrong:
 		return _refuse(wrong)
 	var service: String = args.service
-	if not trouble.send_help(service):
+	if not trouble.send_help(service, args.reason):
 		return _refuse("The %s service has already been asked for and is on the way or here." % service)
 	untouched = false
 	report("emergency_call", {"service": service, "reason": args.reason, "by": Device.BY_APP})

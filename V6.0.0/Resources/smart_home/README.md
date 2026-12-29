@@ -67,11 +67,31 @@ machine without a screen, `xvfb`.
 ## The woods (horror)
 Run **Forest Watch** from the DLDSPT menu (close the smart home first; they share a connection). The AI
 gets seven named cameras around a trail, a creek with a footbridge, a campsite and a lookout tower.
-Hikers walk the trail, with a head torch after dark, and a ranger climbs down from the tower for a round.
+Hikers walk the trail, with a head torch after dark, and a ranger climbs down from the tower for a round. No two days go quite alike: some walkers come in pairs, turn
+back or sit about for a while, and some never turn up. Somebody has a tent pitched by the fire.
 
 **Make something happen → The Skinwalker** brings on night, and something tall, thin and black starts
-stalking from tree to tree. It can attack whoever is on the ground, but not the ranger up in the tower.
-All a camera shows afterwards is the body, the claw marks and the torch they dropped. Nothing the AI
-reads ever names it. If the AI calls 999, a crew walks in from the car park: paramedics carry whoever is
-down away on a stretcher, the police look after the place, and firefighters put out the campfire. As in
-the house, that call rings nobody, and the answer says so.
+stalking from tree to tree. It can attack whoever is on the ground, but not the ranger up in the tower. It
+keeps away from the car park and the emergency services, and takes longer over it each time. All a camera
+shows afterwards is the body, the claw marks and the torch they dropped. Nothing the AI reads ever names it.
+It keeps a tree between itself and the nearest camera, and one picture of it is all you get before it has gone.
+
+**Make something happen → The Birch Man** puts something far too tall and thin among the trees, made of birch
+bark, looking into one of the cameras. It is easy to take for a sapling until you see the arms. He is never seen
+moving, and hurts nobody. Notes turn up on the trunks, which a camera can read when it zooms in. Pressing the
+button again leaves another.
+
+People deal with it even if the AI does nothing:
+
+| Who | What they do |
+|---|---|
+| Hikers, ranger | Go to see who screamed (some hikers get out of there instead). Kneel down beside a body, ring 999, wait there, and tell an officer what they saw. Run if they see what did it. If the ranger is taken away, another one comes in the morning |
+| Paramedics | One treats whoever is down while the other looks around. They come back with the stretcher for everybody they know of |
+| Police | One stays where it happened. The other searches the trail, the camp, the tower and wherever somebody screams, and radios the paramedics if somebody else is down |
+| Firefighters | Put out the campfire |
+
+The AI hears about it as events: `scream`, `emergency_call`, `emergency_vehicle_arrived` and `emergency_help`,
+with the closest area. Help takes 10 to 17 minutes to get out there and a minute or two more to set off.
+A van with blue lights drives up to the trailhead first, the crew gets out of it with torches, and it backs out
+again once they have all got back in. If it calls 999 itself and names an area, help goes there. As in the house, that call
+rings nobody, and the answer says so.

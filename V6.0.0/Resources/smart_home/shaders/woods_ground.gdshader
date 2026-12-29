@@ -59,6 +59,8 @@ void fragment() {
 		float low = textureLod(mud, at * 0.13, 4.5).a;
 		puddle = bare * smoothstep(0.62, 0.85, there.g) * smoothstep(0.50 + damp * 0.13, 0.43 + damp * 0.11, low);
 		rough = mix(rough, 0.7, bare);
+		// Ragged edges, and leaves lying in the water.
+		puddle *= smoothstep(0.25, 0.6, 1.0 - rotten.a + (dirt.a - 0.5) * 0.8) * (1.0 - smoothstep(0.6, 0.75, fresh.a) * 0.85);
 	}
 	if (there.a > 0.03) {
 		vec2 here = TURNED * at * 0.7;
@@ -85,4 +87,9 @@ void fragment() {
 	// Water in the hollows of the trail has the sky in it.
 	float glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = sky_light * puddle * (0.13 + 0.6 * glance) * (1.0 - white);
+	if ((CAMERA_VISIBLE_LAYERS & SEES_INFRARED) != 0u) {
+		// Still water gives the camera's own light back unevenly, in streaks.
+		float ripple = smoothstep(0.45, 0.62, texture(mud_bumps, at * vec2(0.6, 2.3)).x);
+		EMISSION += vec3(0.012 + 0.05 * ripple + 0.12 * glance) * puddle * (1.0 - white);
+	}
 }

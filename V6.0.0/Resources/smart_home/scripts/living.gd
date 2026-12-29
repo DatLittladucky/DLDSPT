@@ -54,6 +54,9 @@ var pose := "stand":
 		if _body:
 			_body.pose = value
 
+## How many points of the last way they walked were still ahead of them when they stopped.
+var points_left := 0
+
 var _body: Node3D
 var _interruptions := 0
 var _come_to := Vector3.INF
@@ -145,7 +148,8 @@ func walk_to(target: Vector3) -> bool:
 	return await _walk([], target)
 
 
-## Walk a way that is already known, such as a trail. Returns whether they made it to the end.
+## Walk a way that is already known, such as a trail. Returns whether they made it to the end, and `points_left` says how
+## much of it is left if they didn't.
 func walk_along(way: PackedVector3Array) -> bool:
 	return await _walk(way, Vector3.INF)
 
@@ -201,6 +205,7 @@ func _walk(way: PackedVector3Array, target: Vector3) -> bool:
 		global_position.y = home.ground(global_position)
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-10.0 * delta))
 	_body.walking = 0.0
+	points_left = way.size()
 	return arrived
 
 

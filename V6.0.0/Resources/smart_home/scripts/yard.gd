@@ -2,6 +2,7 @@
 extends "res://scripts/furniture.gd"
 ## Whatever stands outside. It works the same as furniture, but some of it lights up in the evening.
 
+const Vehicle := preload("res://scripts/vehicle.gd")
 const Trees := preload("res://scripts/trees.gd")
 const Manchester := preload("res://scripts/manchester.gd")
 
@@ -425,76 +426,6 @@ func _window(x: float, y: float, z: float) -> MeshInstance3D:
 
 
 # ---------- the car ----------
-## Cross sections of a car, front to back: [z, floor, belt line, top, half the width, half the width of the top].
-const CAR := [[2.24, 0.42, 0.62, 0.68, 0.6, 0.5], [2.2, 0.3, 0.74, 0.8, 0.76, 0.66], [2.05, 0.24, 0.84, 0.9, 0.85, 0.74], [1.7, 0.22, 0.91, 0.99, 0.895, 0.78], [1.3, 0.22, 0.95, 1.04, 0.905, 0.79],
-	[1.0, 0.22, 0.97, 1.07, 0.91, 0.79], [0.62, 0.22, 0.98, 1.32, 0.91, 0.7], [0.24, 0.22, 0.99, 1.54, 0.91, 0.63], [-0.2, 0.22, 1.0, 1.61, 0.91, 0.63], [-0.8, 0.22, 1.01, 1.62, 0.91, 0.63],
-	[-1.4, 0.22, 1.02, 1.59, 0.91, 0.62], [-1.8, 0.22, 1.03, 1.53, 0.9, 0.61], [-2.02, 0.24, 1.04, 1.32, 0.885, 0.63], [-2.16, 0.28, 1.04, 1.1, 0.86, 0.72], [-2.24, 0.36, 0.95, 1.0, 0.8, 0.7], [-2.28, 0.46, 0.8, 0.86, 0.7, 0.6]]
-const FIRST_GLASS := 5
-const LAST_GLASS := 12
-
-
 func _build_car() -> void:
 	size = Vector3(1.84, 1.5, 4.55)
-	var body := _glaze(_main(Color("5a6672")))
-	var points := PackedVector3Array()
-	for cut: Array in CAR:
-		var half := [Vector2(0, cut[1]), Vector2(cut[4] * 0.86, cut[1]), Vector2(cut[4] * 0.985, cut[1] + 0.1), Vector2(cut[4], lerpf(cut[1], cut[2], 0.6)), Vector2(cut[4] * 0.97, cut[2]),
-			Vector2(cut[5], cut[3] - 0.055), Vector2(cut[5] * 0.85, cut[3] - 0.012), Vector2(0, cut[3])]
-		for i in 14:  # round once: up the right side and down the left
-			var corner: Vector2 = half[i] if i < 8 else half[14 - i] * Vector2(-1, 1)
-			points.append(Vector3(corner.x, corner.y, cut[0]))
-	var paint := PackedInt32Array()
-	var glass := PackedInt32Array()
-	for row in CAR.size() - 1:
-		for i in 14:
-			var a := row * 14 + i
-			var b := row * 14 + (i + 1) % 14
-			var side := i == 4 or i == 9
-			var above := i in [5, 6, 7, 8]
-			var see_through := row >= FIRST_GLASS and row < LAST_GLASS and (side or above and (row < 7 or row >= 11))
-			(glass if see_through else paint).append_array([a, b, a + 14, b, b + 14, a + 14])
-	for end in 2:
-		var first := 0 if end == 0 else (CAR.size() - 1) * 14
-		for i in range(1, 13):
-			paint.append_array([first, first + i + 1, first + i] if end == 0 else [first, first + i, first + i + 1])
-	Shapes.add(self, Shapes.smooth(points, paint), Vector3.ZERO, body)
-	Shapes.add(self, Shapes.smooth(points, glass), Vector3.ZERO, _glaze(Color("12171b")))
-	var trim := Shapes.finish(Color("1b1c1e"), Shapes.PAINT)
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.36, 1.38]:
-			_wheel(x, z, trim)
-		for seam: Array in [[0.95, 0.3, 0.98], [-0.12, 0.3, 1.0], [-1.0, 0.42, 1.0]]:
-			_box(0.008, seam[2] - seam[1], 0.012, x * 0.906, (seam[1] + seam[2]) / 2, seam[0], BLACK, 0.0)
-		for z: float in [-0.12, -1.08]:  # the pillars between the windows, and the handles
-			var pillar := _box(0.03, 0.62, 0.075, x * 0.775, 1.27, z, trim, 0.0)
-			pillar.rotation.z = x * 0.46
-			_box(0.03, 0.025, 0.14, x * 0.905, 0.9, z + 0.14, body)
-		_box(0.05, 0.09, 3.3, x * 0.88, 0.26, 0, trim)
-		_box(0.17, 0.12, 0.09, x * 1.0, 1.05, 0.78, body, 0.03)
-		_ball(0.1, x * 0.64, 0.75, 2.1, _glaze(Color("9fa5a6"))).scale = Vector3(1.6, 0.75, 1.1)
-		_ball(0.1, x * 0.74, 0.95, -2.14, _glaze(Color("8d1c1a"))).scale = Vector3(1.0, 1.5, 0.95)
-		_box(0.03, 0.03, 1.7, x * 0.56, 1.63, -0.7, trim)
-	_box(0.95, 0.13, 0.04, 0, 0.62, 2.225, trim)
-	_box(1.15, 0.12, 0.05, 0, 0.42, 2.2, trim)
-	_box(1.35, 0.12, 0.06, 0, 0.42, -2.25, trim)
-	_box(0.32, 0.13, 0.02, 0, 0.5, 2.26, WHITE)
-	_box(0.5, 0.11, 0.02, 0, 0.72, -2.29, Color("e2b81c"))
-	_box(0.4, 0.035, 0.022, 0, 0.72, -2.29, Color("1b1c1e"))
-
-
-func _wheel(side: float, z: float, trim: Material) -> void:
-	var out := side * 0.86
-	_tube(0.41, 0.12, side * 0.855, 0.36, z, Shapes.finish(Color("0b0b0c"), Shapes.CLOTH)).rotation.z = PI / 2
-	var tyre := TorusMesh.new()
-	tyre.inner_radius = 0.2
-	tyre.outer_radius = 0.345
-	tyre.rings = 32
-	tyre.ring_segments = 12
-	var rubber := Shapes.add(self, tyre, Vector3(out, 0.345, z), trim)
-	rubber.rotation.z = PI / 2
-	rubber.scale.y = 1.35
-	_tube(0.215, 0.06, out + side * 0.03, 0.345, z, _metal(Color("3a3c3f"))).rotation.z = PI / 2
-	for i in 5:
-		var spoke := _box(0.02, 0.38, 0.05, out + side * 0.065, 0.345, z, _metal(Color("a9adb0")))
-		spoke.rotation.x = i * PI / 5
-	_tube(0.045, 0.03, out + side * 0.07, 0.345, z, _metal(Color("a9adb0"))).rotation.z = PI / 2
+	Vehicle.build(self, Vehicle.CAR, _main(Color("5a6672")), self)

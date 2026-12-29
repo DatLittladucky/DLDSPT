@@ -60,7 +60,7 @@ class ProofOfConceptTest(unittest.TestCase):
 
     def test_picture_is_a_jpeg(self):
         picture = self.home.look("kitchen")
-        self.assertEqual((picture.format, picture.size), ("JPEG", (640, 360)))
+        self.assertEqual((picture.format, picture.size), ("JPEG", (960, 540)))
 
     def test_unknown_names_are_refused_with_the_real_ones(self):
         self.assertIn("kitchen", self.home.refusal("set_light", room="attic", power=True))

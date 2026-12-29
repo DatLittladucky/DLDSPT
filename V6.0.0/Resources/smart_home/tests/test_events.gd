@@ -205,10 +205,13 @@ func test_a_courier_copes_when_the_parcel_is_gone() -> void:
 
 
 func test_whoever_comes_is_dressed_for_it() -> void:
-	for service: Array in [["police", ["peaked", "vest"]], ["fire", ["helmet", "jacket"]], ["ambulance", ["long"]]]:
+	for service: Array in [["police", ["peaked", "vest", "leather"]], ["fire", ["helmet", "jacket", "leather"]], ["ambulance", ["long", "leather"]]]:
 		var helper: Node3D = home.trouble.visitor_for(service[0])
 		for part: String in service[1]:
-			check(helper._body.wears(part), "%s without %s" % service)
+			check(helper._body.wears(part), "%s without %s" % [service[0], part])
+			if part == "leather" and helper._body.wears(part):
+				var dye: Vector3 = helper._body._bones.get_node("leather").material_override.get_shader_parameter("dye")
+				check(dye.length() < 0.15, "%s in brown shoes" % service[0])
 		helper.free()
 	home.trouble.start("burglar")
 	check(home.living()[-1]._body.wears("hood"), "a burglar with their face on show")

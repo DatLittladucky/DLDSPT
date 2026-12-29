@@ -55,7 +55,7 @@ class AtNoonTest(unittest.TestCase):
         for camera in ("kitchen", "living_room"):
             with self.subTest(camera):
                 picture = self.home.look(camera)
-                self.assertEqual(picture.size, (640, 360))
+                self.assertEqual(picture.size, (960, 540))
                 self.assertGreater(blockiness(picture), 1.4, "compression should show")
                 self.assertLess(colourfulness(picture), 0.12, "colours should be washed out")
 

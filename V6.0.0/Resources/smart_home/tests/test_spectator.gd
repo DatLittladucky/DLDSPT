@@ -252,9 +252,10 @@ func test_weather_time_and_speed() -> void:
 	_push("Snow")
 	equal(home.outdoors.weather, "snow", "weather")
 	_push("Local weather")
-	home.outdoors.wait_for_change(0.0)
-	await seconds(0.2)
-	check(home.outdoors.weather != "snow", "back to local weather")
+	var back_to_normal := func() -> bool:
+		home.outdoors.wait_for_change(0.0)
+		return home.outdoors.weather != "snow"
+	await until(back_to_normal, 2, "back to local weather")  # in winter that is snow too now and then
 	spectator.panel.set_time(6.5)
 	check(absf(home.outdoors.hour() - 6.5) < 0.01, "time is %s" % home.outdoors.hour())
 	_push("20×")
@@ -356,11 +357,11 @@ func test_low_graphics_takes_camera_pictures_more_cheaply() -> void:
 	var camera: Node = home.camera("porch")
 	var screen: SubViewport = camera.get("_screen")
 	spectator.set_quality("low", false)
-	equal(screen.msaa_3d, Viewport.MSAA_2X, "camera smoothing")
+	equal(screen.msaa_3d, Viewport.MSAA_DISABLED, "camera smoothing")
 	equal(camera.get("shadow_size"), 1024, "camera shadows")
-	equal(screen.size, Vector2i(640, 360), "the picture is as big as ever")
+	equal(screen.size, Vector2i(960, 540), "the picture is as big as ever")
 	spectator.set_quality("high", false)
-	equal(screen.msaa_3d, Viewport.MSAA_4X, "smoothing back")
+	equal(screen.msaa_3d, Viewport.MSAA_2X, "smoothing back")
 	equal(camera.get("shadow_size"), 4096, "shadows back")
 
 
